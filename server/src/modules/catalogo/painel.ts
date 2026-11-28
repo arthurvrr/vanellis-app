@@ -33,6 +33,7 @@ import {
 import { idsNoCardapio, ordenar, secaoDe, secoesPorCardapio } from './cardapios';
 import { productsMissingPdv, specialMenus } from './repository';
 import { category, menuSection, option, optionGroup, product, productCategory } from './schema';
+import { validarParametros } from '../../http/validar';
 
 export interface CategoriaPainelDTO {
   id: number;
@@ -149,6 +150,7 @@ async function move(
 /** `now` devolve 'AAAA-MM-DDTHH:MM' no horário de Brasília (fixo nos testes). */
 export function catalogoPainelRouter(db: DB, now: () => string) {
   const router = Router();
+  validarParametros(router);
   router.use(requireUser(db));
   const fail = (res: Response, status: number, error: string) => res.status(status).json({ error });
   const firstIssue = (e: z.ZodError) => e.issues[0]?.message ?? 'Dados inválidos';

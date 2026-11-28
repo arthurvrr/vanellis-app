@@ -28,6 +28,7 @@ import { category } from '../catalogo/schema';
 import { listReminders } from '../configuracoes/routes';
 import { readStatus } from '../painel/routes';
 import { avisoEvento } from './schema';
+import { validarParametros } from '../../http/validar';
 
 const DIA = 24 * 3_600_000;
 /** O histórico guarda 1 ano (RN75). */
@@ -206,6 +207,7 @@ export function agendarAvisos(db: DB, { backupDir, agora = () => new Date(), reg
 /** GET a tela Avisos; POST Ciente (só o admin). */
 export function avisosPainelRouter(db: DB, now: () => string, backupDir: string | null | undefined) {
   const router = Router();
+  validarParametros(router);
   router.use(requireUser(db));
 
   router.get('/', async (_req, res) => {

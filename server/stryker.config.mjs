@@ -16,6 +16,7 @@ export default {
     'src/modules/configuracoes/validacao.ts', // telefones, links, modelo da mensagem, lembretes
     'src/db/conversao.ts', // números, dinheiro, peso e horas entre o banco e a aplicação
     'src/db/erro.ts', // texto dos erros nos logs das tarefas agendadas
+    'src/http/parametros.ts', // id e data do endereço, respostas de erro da API (RNF15)
   ],
   coverageAnalysis: 'perTest',
   incremental: true,
