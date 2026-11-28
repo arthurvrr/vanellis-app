@@ -29,6 +29,7 @@ import {
   specialDate,
   weeklySchedule,
 } from './schema';
+import { validarParametros } from '../../http/validar';
 
 
 export interface ScheduleDTO extends WeeklySchedule {
@@ -171,6 +172,7 @@ async function replaceHours(db: DB, scheduleId: number, hours: OpeningHours[]) {
 /** `today` devolve 'AAAA-MM-DD' no horário de Brasília (fixo nos testes). */
 export function agendaPainelRouter(db: DB, today: () => string) {
   const router = Router();
+  validarParametros(router);
   router.use(requireUser(db));
 
   const fail = (res: Response, status: number, error: string) => res.status(status).json({ error });

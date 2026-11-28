@@ -9,6 +9,7 @@ import type { DB } from '../../db/client';
 import { requireUser } from '../acesso/sessao';
 import { category, option, product } from '../catalogo/schema';
 import { storedImage } from './schema';
+import { validarParametros } from '../../http/validar';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const MAX_SIDE = 1200;
@@ -74,6 +75,7 @@ async function photoInUse(db: DB, url: string): Promise<boolean> {
 /** GET público: a foto em si. */
 export function imagensRouter(db: DB) {
   const router = Router();
+  validarParametros(router);
   router.get('/:id', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -95,6 +97,7 @@ export function imagensRouter(db: DB) {
 /** POST no painel: envia a foto (corpo = o arquivo, Content-Type image/jpeg|png|webp). */
 export function imagensPainelRouter(db: DB) {
   const router = Router();
+  validarParametros(router);
   router.post('/', requireUser(db), raw({ type: ACCEPTED, limit: MAX_UPLOAD_BYTES }), async (req, res) => {
     if (!Buffer.isBuffer(req.body) || !req.body.length) {
       res.status(400).json({ error: 'Envie uma foto em JPG, PNG ou WebP' });

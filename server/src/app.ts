@@ -13,6 +13,7 @@ import { catalogoRouter } from './modules/catalogo/routes';
 import { configuracoesPainelRouter, configuracoesRouter } from './modules/configuracoes/routes';
 import { imagensPainelRouter, imagensRouter } from './modules/imagens/imagens';
 import { painelRouter } from './modules/painel/routes';
+import { respostaDeErro } from './http/parametros';
 
 export interface AppOptions {
   /** Agora em Brasília, 'AAAA-MM-DDTHH:MM'. Fixo nos testes. */
@@ -63,9 +64,11 @@ export function createApp(db: DB = defaultDb, { now = () => nowInBrasilia(), bac
     });
   }
 
+  // Erro de quem chama (JSON quebrado, corpo grande) responde 4xx; só a falha interna vai para o log (RNF15).
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
-    console.error(err);
-    res.status(500).json({ error: 'Erro interno' });
+    const r = respostaDeErro(err);
+    if (r.interno) console.error(err);
+    res.status(r.status).json({ error: r.error });
   };
   app.use(onError);
 

@@ -56,6 +56,8 @@ export async function startTestApp(options: AppOptions = {}) {
   return {
     db,
     browser,
+    /** Endereço do servidor, para pedidos que o "navegador" não monta (ex.: JSON quebrado). */
+    base,
     stop: async () => {
       await new Promise((r) => server.close(r));
       await client.close();
