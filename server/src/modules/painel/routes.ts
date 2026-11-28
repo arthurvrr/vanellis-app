@@ -4,19 +4,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { DB } from '../../db/client';
 import { inTransaction } from '../../db/transacao';
-import { instanteBrasilia } from '@vanellis/shared';
+import { instanteBrasilia, type PainelStatusDTO } from '@vanellis/shared';
 import { requireUser, type SessionUser } from '../acesso/sessao';
 import { registrarSituacao } from '../avisos/registro';
 import { agendaConfig } from '../agenda/schema';
 import { productsMissingPdv } from '../catalogo/repository';
 import { storeSettings } from '../configuracoes/schema';
 
-export interface PainelStatusDTO {
-  ordersPaused: boolean;
-  pricesHidden: boolean;
-  /** Produtos sem código PDV no produto nem em opção (RN41, cenário C46). */
-  pdvMissing: number;
-}
 
 const statusBody = z
   .object({ ordersPaused: z.boolean().optional(), pricesHidden: z.boolean().optional() })

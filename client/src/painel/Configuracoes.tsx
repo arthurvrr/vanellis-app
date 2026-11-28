@@ -3,6 +3,7 @@ import {
   fillMessageTemplate,
   MESSAGE_FIELDS,
   MESSAGE_TEMPLATE_MAX_LENGTH,
+  displayStoredPhone,
   messageTemplateProblem,
   REMINDER_MAX_DAYS,
   REMINDER_MIN_DAYS,
@@ -49,19 +50,11 @@ const CAMPOS: { id: Campo; label: string; help: string; type?: string; soAdmin?:
   },
 ];
 
-/** Mostra o telefone guardado (5551995284226) como (51) 99528-4226. */
-function showPhone(v: string | null): string {
-  const d = (v ?? '').replace(/^55/, '');
-  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return v ?? '';
-}
-
 function toForm(d: Dados): Record<Campo, string> {
   return {
-    whatsappNumber: showPhone(d.whatsappNumber),
+    whatsappNumber: displayStoredPhone(d.whatsappNumber),
     instagramUrl: d.instagramUrl ?? '',
-    contactPhone: showPhone(d.contactPhone),
+    contactPhone: displayStoredPhone(d.contactPhone),
     address: d.address ?? '',
     mapsUrl: d.mapsUrl ?? '',
   };

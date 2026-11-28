@@ -8,12 +8,11 @@ import {
   normalize,
   sectionNameProblem,
   sendToEnd,
-  type MenuSection,
+  type CategoriaPainelDTO,
+  type ProdutoListaDTO,
   specialMenuProblem,
   specialMenuWarnings,
   type SpecialMenu,
-  type SpecialMenuState,
-  type Until,
 } from '@vanellis/shared';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { Router, type Response } from 'express';
@@ -34,50 +33,6 @@ import { idsNoCardapio, ordenar, secaoDe, secoesPorCardapio } from './cardapios'
 import { productsMissingPdv, specialMenus } from './repository';
 import { category, menuSection, option, optionGroup, product, productCategory } from './schema';
 import { validarParametros } from '../../http/validar';
-
-export interface CategoriaPainelDTO {
-  id: number;
-  name: string;
-  slug: string;
-  description: string | null;
-  coverImageUrl: string | null;
-  productCount: number;
-  /** Os produtos do cardápio, na ordem dele (RF64). */
-  productIds: number[];
-  /** As seções do cardápio, na ordem do operador, com os produtos de cada uma (RF71). */
-  sections: MenuSection[];
-  /** Quantos produtos só estão neste cardápio: ao excluí-lo, ficam sem cardápio (RN70). */
-  exclusiveCount: number;
-  /** Configuração do cardápio especial; `null` = categoria regular. */
-  special: SpecialMenu | null;
-  /** Situação agora, para o painel mostrar se aparece no site (Agendado, No site, Oculto, Encerrado). */
-  specialState: SpecialMenuState | null;
-  /** Fim calculado: o prazo da última data de retirada (RF60, C113). */
-  specialEnd: Until | null;
-  /** O anúncio que o site mostra agora (RN62). */
-  specialAnnouncement: string | null;
-  /** Avisos do cadastro, como o de começar já encerrado (RF61, C125). */
-  specialWarnings: string[];
-}
-
-export interface ProdutoListaDTO {
-  id: number;
-  /** Os cardápios do produto (RF64); vazio = sem cardápio, fora do site. */
-  categoryIds: number[];
-  /** Posição do produto em cada cardápio dele, pelo id do cardápio (C134). */
-  posicoes: Record<number, number>;
-  /** Seção do produto em cada cardápio dele, pelo id do cardápio; ausente = sem seção (RF74). */
-  secoes: Record<number, number>;
-  name: string;
-  pdvCode: string | null;
-  /** Sem código no produto e em nenhuma opção (RN41). */
-  missingPdv: boolean;
-  available: boolean;
-  /** Preço oculto no site (RF69): a lista marca o produto. */
-  priceHidden: boolean;
-  imageUrl: string | null;
-  saleUnit: string;
-}
 
 /** "Pães de Fermentação" → "paes-de-fermentacao" */
 export function slugify(name: string): string {
