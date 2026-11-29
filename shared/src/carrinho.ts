@@ -42,12 +42,17 @@ export function cannotAdd(product: ProductDTO, selection: Selection): string | n
   return null;
 }
 
-/** Remove escolhas que deixaram de existir ou ficaram indisponíveis no catálogo. */
+/**
+ * As escolhas guardadas, se ainda valem no catálogo; senão `null`. Recusa grupo ou opção que
+ * sumiu ou ficou indisponível, falta de escolha obrigatória e, num carrinho antigo ou editado à
+ * mão, escolhas além do máximo do grupo (RN40) ou a mesma opção repetida (G02, C171).
+ */
 export function validSelection(product: ProductDTO, selection: Selection): Selection | null {
   const result: Selection = {};
   for (const [groupId, ids] of Object.entries(selection)) {
     const group = product.groups.find((g) => g.id === Number(groupId));
     if (!group) return null;
+    if (ids.length > group.maxSelect || new Set(ids).size !== ids.length) return null;
     const valid = ids.filter((id) => group.options.some((o) => o.id === id && o.available));
     if (valid.length !== ids.length) return null;
     result[group.id] = valid;
