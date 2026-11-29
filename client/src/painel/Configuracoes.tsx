@@ -219,9 +219,9 @@ function ModeloMensagem({
         O texto que chega no WhatsApp da padaria. Os campos entre chaves são preenchidos com os dados de cada pedido;
         os marcados com * não podem sair. Linhas de um campo vazio (como a observação) somem sozinhas.
       </p>
-      <div className="modelo">
-        <div className="modelo__editor">
-          <label htmlFor="modelo-texto" className="modelo__label">
+      <div className="msg-modelo">
+        <div className="msg-modelo__editor">
+          <label htmlFor="modelo-texto" className="msg-modelo__label">
             Modelo
           </label>
           <textarea
@@ -237,12 +237,12 @@ function ModeloMensagem({
             }}
           />
           <p className="field__help">Toque num campo para colocá-lo onde está o cursor:</p>
-          <div className="modelo__campos">
+          <div className="msg-modelo__campos">
             {MESSAGE_FIELDS.map((f) => (
               <button
                 key={f.key}
                 type="button"
-                className={texto.includes(`{${f.key}}`) ? 'chip modelo__campo modelo__campo--usado' : 'chip modelo__campo'}
+                className={texto.includes(`{${f.key}}`) ? 'chip msg-modelo__campo msg-modelo__campo--usado' : 'chip msg-modelo__campo'}
                 title={f.label}
                 onClick={() => inserir(f.key)}
               >
@@ -252,8 +252,8 @@ function ModeloMensagem({
             ))}
           </div>
         </div>
-        <div className="modelo__previa" aria-label="Como fica a mensagem, com um pedido de exemplo">
-          <p className="modelo__label">Como fica (pedido de exemplo)</p>
+        <div className="msg-modelo__previa" aria-label="Como fica a mensagem, com um pedido de exemplo">
+          <p className="msg-modelo__label">Como fica (pedido de exemplo)</p>
           <div className="whats">
             <pre className="whats__balao">
               {problema ? 'Corrija o modelo para ver a mensagem.' : comNegrito(fillMessageTemplate(texto, SAMPLE_MESSAGE_VALUES))}
@@ -279,7 +279,7 @@ function ModeloMensagem({
         >
           Restaurar o modelo padrão
         </button>
-        <button type="submit" className="primary modelo__salvar" disabled={salvando || !mudou || problema !== null}>
+        <button type="submit" className="primary msg-modelo__salvar" disabled={salvando || !mudou || problema !== null}>
           {salvando ? 'Salvando…' : 'Salvar modelo'}
         </button>
       </div>
