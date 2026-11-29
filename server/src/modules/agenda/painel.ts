@@ -6,11 +6,10 @@ import {
   scheduleFor,
   specialDateNotes,
   specialWindowProblem,
-  type SpecialDate,
   weekHoursProblem,
-  type DeliveryConfig,
+  type AgendaPainelDTO,
+  type ScheduleDTO,
   type OpeningHours,
-  type WeeklySchedule,
 } from '@vanellis/shared';
 import { and, asc, eq, gt, gte } from 'drizzle-orm';
 import { Router, type Response } from 'express';
@@ -31,26 +30,6 @@ import {
 } from './schema';
 import { validarParametros } from '../../http/validar';
 
-
-export interface ScheduleDTO extends WeeklySchedule {
-  id: number;
-}
-
-export interface AgendaPainelDTO {
-  today: string;
-  /** Horário semanal que vale hoje; `null` se nenhum foi cadastrado. */
-  current: ScheduleDTO | null;
-  /** Mudanças que começam depois de hoje (RF35). */
-  upcoming: ScheduleDTO[];
-  restrictions: { id: number; weekday: number | null; start: string; end: string; label: string | null }[];
-  blockedDates: { date: string; reason: string | null }[];
-  /** Com o prazo (RF55) e o que o painel mostra dele: até quando vai e os avisos (RF61). */
-  specialDates: (SpecialDate & { closing: string; warnings: string[] })[];
-  closedPeriods: { id: number; date: string; start: string; end: string }[];
-  config: { minLeadHours: number; windowMonths: number };
-  /** Tele-entrega (RF44, RN43, RN44). */
-  delivery: DeliveryConfig;
-}
 
 // ---------- validação ----------
 

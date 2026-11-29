@@ -73,6 +73,15 @@ export function formatPhone(value: string): string {
   return `${ddd}${rest.slice(0, split)}-${rest.slice(split)}`;
 }
 
+/**
+ * Telefone guardado no banco (com o 55 do país, ex.: 5551995284226) como o operador digita:
+ * "(51) 99528-4226". Usado para preencher o formulário de Configurações (G25).
+ */
+export function displayStoredPhone(stored: string | null): string {
+  if (!stored) return '';
+  return formatPhone(stored.startsWith('55') ? stored.slice(2) : stored);
+}
+
 export type CustomerErrors = Partial<Record<keyof CustomerData, string>>;
 
 /**

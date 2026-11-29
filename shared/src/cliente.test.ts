@@ -4,6 +4,7 @@ import {
   formatAddress,
   formatCPF,
   formatPhone,
+  displayStoredPhone,
   isValidCPF,
   isValidFullName,
   isValidPhone,
@@ -154,5 +155,23 @@ describe('endereço da tele-entrega (RN45)', () => {
     const comEspacos = Object.fromEntries(Object.entries(endereco).map(([k, v]) => [k, ` ${v} `])) as unknown as Address;
     expect(formatAddress(comEspacos)).toBe('Rua das Flores, 123, ap 2 - Centro, Xangri-lá (ref.: perto da praça)');
     expect(formatAddress({ ...endereco, complement: '  ', reference: '  ' })).toBe('Rua das Flores, 123 - Centro, Xangri-lá');
+  });
+});
+
+describe('telefone guardado na tela do painel (G25)', () => {
+  it('tira o 55 do país e formata como o operador digita', () => {
+    expect(displayStoredPhone('5551995284226')).toBe('(51) 99528-4226');
+    expect(displayStoredPhone('555133334444')).toBe('(51) 3333-4444');
+  });
+
+  it('sem telefone, campo vazio; sem o 55, formata o que veio', () => {
+    expect(displayStoredPhone(null)).toBe('');
+    expect(displayStoredPhone('')).toBe('');
+    expect(displayStoredPhone('51995284226')).toBe('(51) 99528-4226');
+  });
+
+  it('só tira o 55 do começo', () => {
+    expect(displayStoredPhone('5555995284226')).toBe('(55) 99528-4226');
+    expect(displayStoredPhone('51955284226')).toBe('(51) 95528-4226');
   });
 });

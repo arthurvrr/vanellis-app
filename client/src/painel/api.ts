@@ -1,15 +1,18 @@
 import type {
+  AgendaPainelDTO,
   AvisosDTO,
-  MenuSection,
+  CategoriaPainelDTO,
+  OpeningHours,
+  PainelStatusDTO,
+  ProdutoListaDTO,
+  ScheduleDTO,
   PrecoCategoriaDTO,
   PrecosPatch,
   ProductForm,
   ReminderKind,
   ReminderWithStatus,
   SpecialMenu,
-  SpecialMenuState,
   TemplateDTO,
-  Until,
 } from '@vanellis/shared';
 // Chamadas do painel. O cookie de sessão vai sozinho (mesmo site); mudanças vão como JSON,
 // que o servidor exige (proteção contra CSRF).
@@ -28,87 +31,13 @@ export interface Configuracoes {
   /** Modelo da mensagem do pedido (RF23); `null` = o padrão. */
   messageTemplate: string | null;
 }
-export interface Horario {
-  weekday: number;
-  open: string;
-  close: string;
-}
-export interface HorarioSemanal {
-  id: number;
-  validFrom: string;
-  validUntil: string | null;
-  hours: Horario[];
-}
-export interface AgendaPainel {
-  today: string;
-  current: HorarioSemanal | null;
-  upcoming: HorarioSemanal[];
-  restrictions: { id: number; weekday: number | null; start: string; end: string; label: string | null }[];
-  blockedDates: { date: string; reason: string | null }[];
-  /** Com o prazo (RF55), até quando vai a encomenda e os avisos ao operador (RF61). */
-  specialDates: {
-    date: string;
-    name: string;
-    deadline: string | null;
-    /** RF56: o cliente escolhe o horário; falso = a combinar. */
-    chooseTime: boolean;
-    /** RF57: intervalo próprio, ou null (horário normal do dia). */
-    window: { start: string; end: string } | null;
-    closing: string;
-    warnings: string[];
-  }[];
-  closedPeriods: { id: number; date: string; start: string; end: string }[];
-  config: { minLeadHours: number; windowMonths: number };
-  /** Tele-entrega (RF44). */
-  delivery: { enabled: boolean; allDays: boolean; dates: string[] };
-}
-export interface Status {
-  ordersPaused: boolean;
-  pricesHidden: boolean;
-  /** Produtos sem código PDV (RN41). */
-  pdvMissing?: number;
-}
-export interface CategoriaPainel {
-  id: number;
-  name: string;
-  slug: string;
-  description: string | null;
-  coverImageUrl: string | null;
-  productCount: number;
-  /** Os produtos do cardápio, na ordem dele (RF64). */
-  productIds: number[];
-  /** As seções do cardápio, na ordem do operador, com os produtos de cada uma (RF71). */
-  sections: MenuSection[];
-  /** Quantos só estão neste cardápio: ao excluí-lo, ficam sem cardápio (RN70). */
-  exclusiveCount: number;
-  /** Cardápio especial (RF16–RF19); `null` = categoria regular. */
-  special: SpecialMenu | null;
-  /** Agendado (em-breve), No site (visivel), Oculto ou Encerrado (RN63). */
-  specialState: SpecialMenuState | null;
-  /** Fim calculado: o prazo da última data de retirada (RF60). */
-  specialEnd: Until | null;
-  /** O anúncio que o site mostra agora (RN62). */
-  specialAnnouncement: string | null;
-  /** Avisos do cadastro (RF61). */
-  specialWarnings: string[];
-}
-export interface ProdutoLista {
-  id: number;
-  /** Todos os cardápios do produto (RF64); vazio = fora do site. */
-  categoryIds: number[];
-  /** Posição em cada cardápio, pelo id do cardápio. */
-  posicoes: Record<number, number>;
-  /** Seção em cada cardápio, pelo id do cardápio; ausente = sem seção (RF74). */
-  secoes: Record<number, number>;
-  name: string;
-  pdvCode: string | null;
-  missingPdv: boolean;
-  available: boolean;
-  /** Preço oculto no site (RF69). */
-  priceHidden: boolean;
-  imageUrl: string | null;
-  saleUnit: string;
-}
+// Os tipos das respostas vêm do shared, os mesmos que o servidor usa para montá-las (G25).
+export type Horario = OpeningHours;
+export type HorarioSemanal = ScheduleDTO;
+export type AgendaPainel = AgendaPainelDTO;
+export type Status = PainelStatusDTO;
+export type CategoriaPainel = CategoriaPainelDTO;
+export type ProdutoLista = ProdutoListaDTO;
 export type CategoriaForm = {
   name: string;
   description: string | null;

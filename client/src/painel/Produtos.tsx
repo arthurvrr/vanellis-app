@@ -1,7 +1,7 @@
 import { formatDates, sectionNameProblem, shortDate, specialMenuProblem, type Until } from '@vanellis/shared';
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type CategoriaPainel, type ProdutoLista } from './api';
-import { useEnvioFoto } from './FotoUpload';
+import { FotoUpload } from './FotoUpload';
 import { ProdutoEditor } from './ProdutoEditor';
 
 // Tela Produtos do painel, parte 1 (etapa 3): lista de produtos (RF15, RF53, RF54, RN41) e
@@ -382,6 +382,7 @@ type Filtro = number | 'todas' | 'sem';
 
 // ---------- categorias ----------
 
+/** Capa da categoria (RF52): o mesmo envio de foto do cadastro de produto (G25), com a explicação. */
 function FotoCapa({
   value,
   onChange,
@@ -393,32 +394,10 @@ function FotoCapa({
   erro: (e: unknown) => void;
   onBusy: (busy: boolean) => void;
 }) {
-  const { enviando, enviar } = useEnvioFoto(onChange, erro, onBusy);
   return (
     <div className="field capa">
       <span className="capa__label">Foto de capa (opcional)</span>
-      <div className="capa__row">
-        <Thumb src={value} />
-        <label className="switch__btn capa__btn">
-          {enviando ? 'Enviando…' : value ? 'Trocar foto' : 'Enviar foto'}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            hidden
-            disabled={enviando}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) void enviar(file);
-            }}
-          />
-        </label>
-        {value && (
-          <button type="button" className="link" onClick={() => onChange(null)}>
-            Remover capa
-          </button>
-        )}
-      </div>
+      <FotoUpload value={value} onChange={onChange} onError={erro} onBusy={onBusy} label="Foto de capa" />
       <p className="field__help">Sem capa, o cartão da entrada usa a foto do primeiro produto.</p>
     </div>
   );

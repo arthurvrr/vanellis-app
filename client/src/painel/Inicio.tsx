@@ -1,5 +1,6 @@
 import {
   overdueText,
+  shortDate,
   REMINDERS,
   type AvisosDTO,
   type ReminderKind,
@@ -143,8 +144,6 @@ function ResumoAvisos({ avisos }: { avisos: AvisosDTO | null }) {
   );
 }
 
-const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-
 /** Lembretes de revisão: os vencidos com atalho e "revisado"; em dia, a próxima revisão. */
 function Lembretes({ onAuthError }: Props) {
   const [lista, setLista] = useState<ReminderWithStatus[] | null>(null);
@@ -191,7 +190,7 @@ function Lembretes({ onAuthError }: Props) {
         <p className="lembretes-inicio__ok">
           Tudo em dia.
           {proximo &&
-            ` Próxima: ${info(proximo.kind).label.toLowerCase()} em ${br(proximo.status.dueDate)} (${overdueText(proximo.status)}).`}
+            ` Próxima: ${info(proximo.kind).label.toLowerCase()} em ${shortDate(proximo.status.dueDate)} (${overdueText(proximo.status)}).`}
         </p>
       ) : (
         <ul className="lembretes-inicio__lista">
@@ -203,7 +202,7 @@ function Lembretes({ onAuthError }: Props) {
                   <strong>{r.label}</strong>: revisão {overdueText(l.status)}
                   <p className="field__help">
                     {r.help}{' '}
-                    {l.lastReviewed ? `Última revisão em ${br(l.lastReviewed)}.` : 'Ainda não revisado.'}
+                    {l.lastReviewed ? `Última revisão em ${shortDate(l.lastReviewed)}.` : 'Ainda não revisado.'}
                   </p>
                 </div>
                 <div className="lembrete-vencido__acoes">

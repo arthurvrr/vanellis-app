@@ -14,3 +14,4 @@ export * from './datas';
 export * from './texto';
 export * from './avisos';
 export * from './secoes';
+export * from './painel';

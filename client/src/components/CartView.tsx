@@ -1,24 +1,17 @@
 import {
   cardImage,
   cartTotal,
+  describeSelection,
   formatRange,
   HIDDEN_PRICE_LABEL,
   hiddenPriceNotice,
   resolveCart,
   totalText,
   type ProductDTO,
-  type Selection,
 } from '@vanellis/shared';
 import { useEffect, useState } from 'react';
 import { useCart } from '../lib/cart';
 import { QuantityStepper } from './QuantityStepper';
-
-/** "Naked · Grande · Morangos": as escolhas na ordem dos grupos. */
-function describe(product: ProductDTO, selection: Selection): string {
-  return product.groups
-    .flatMap((g) => g.options.filter((o) => selection[g.id]?.includes(o.id)).map((o) => o.name))
-    .join(' · ');
-}
 
 // Tela 2 do cliente: itens do carrinho e total estimado (RF03, RF27). O cliente confere e
 // segue para a tela de retirada e dados.
@@ -76,7 +69,7 @@ export function CartView({
           <ul className="cart__list">
             {valid.map(({ line, product, estimate }) => {
               const image = cardImage(product, line.selection);
-              const choices = describe(product, line.selection);
+              const choices = describeSelection(product, line.selection);
               return (
                 <li key={line.key} className="cart__item">
                   {image && <img className="cart__img" src={image} alt="" />}
