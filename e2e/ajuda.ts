@@ -48,7 +48,12 @@ export async function adicionar(page: Page, categoria: string, produto: string, 
 export async function escolherPrimeiroDia(page: Page) {
   const dias = page.getByRole('grid', { name: 'Dia da retirada' }).getByRole('button', { disabled: false });
   await dias.first().click();
+  // Espera a tela decidir antes de olhar os horários (G28): ou aparecem os horários do dia, ou o
+  // aviso da data especial "a combinar", que não tem horário. Contar logo depois do clique podia
+  // dar zero só porque a lista ainda não tinha sido desenhada.
   const horarios = page.getByRole('radio', { name: /^\d{2}:\d{2}$/ });
+  const aCombinar = page.getByText(/escolha só o dia/);
+  await expect(horarios.first().or(aCombinar)).toBeVisible();
   if (await horarios.count()) await horarios.first().click();
 }
 
