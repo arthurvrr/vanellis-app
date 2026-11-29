@@ -95,3 +95,36 @@ export function resolveCart(
   }
   return { valid, invalid };
 }
+
+const inteiroPositivo = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+
+/** Escolhas salvas: id do grupo (texto de dígitos) → lista de ids de opção. */
+function escolhasValidas(v: unknown): v is Selection {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  return Object.entries(v).every(
+    ([grupo, ids]) => /^\d+$/.test(grupo) && Array.isArray(ids) && ids.every(inteiroPositivo),
+  );
+}
+
+/**
+ * Lê o carrinho salvo no navegador (G34; C169, C170). Os dados vêm de uma versão antiga do site ou
+ * de quem editou à mão, então nada é confiado: item malformado é descartado e o resto continua; a
+ * chave é recalculada; a mesma combinação repetida vira uma linha com a soma; valem os limites de
+ * quantidade e de linhas do carrinho.
+ */
+export function readSavedCart(saved: unknown): CartLine[] {
+  if (!Array.isArray(saved)) return [];
+  const linhas = new Map<string, CartLine>();
+  for (const item of saved as unknown[]) {
+    const l = (item ?? {}) as { productId?: unknown; selection?: unknown; quantity?: unknown };
+    if (!inteiroPositivo(l.productId) || !inteiroPositivo(l.quantity) || !escolhasValidas(l.selection)) continue;
+    const key = lineKey(l.productId, l.selection);
+    const antes = linhas.get(key);
+    if (antes) {
+      antes.quantity = Math.min(MAX_QUANTITY, antes.quantity + l.quantity);
+    } else if (linhas.size < MAX_LINES) {
+      linhas.set(key, { key, productId: l.productId, selection: l.selection, quantity: Math.min(MAX_QUANTITY, l.quantity) });
+    }
+  }
+  return [...linhas.values()];
+}
