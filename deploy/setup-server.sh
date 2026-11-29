@@ -17,6 +17,8 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 cd "$(dirname "$0")/.."
+# shellcheck source=chaves-ssh.sh
+source deploy/chaves-ssh.sh
 
 echo "==> Atualizando o sistema"
 export DEBIAN_FRONTEND=noninteractive
@@ -61,10 +63,11 @@ printf '%s\n' '# Gerado por deploy/setup-server.sh' '[sshd]' 'enabled = true' \
 systemctl enable fail2ban
 systemctl restart fail2ban
 
-# SSH só com chave: desliga a senha SÓ se já houver uma chave cadastrada, para não trancar ninguém fora.
+# SSH só com chave: desliga a senha SÓ se já houver uma chave de terminal cadastrada, para não trancar
+# ninguém fora. Arquivo vazio, só comentários ou só a chave de deploy (presa a um comando) não contam (G32).
 # O SSH usa a PRIMEIRA configuração que encontra, e os arquivos de sshd_config.d são lidos em ordem
 # alfabética: por isso "00-", antes do "50-cloud-init.conf" da hospedagem (que liga a senha).
-if [ -s /root/.ssh/authorized_keys ] || ls /home/*/.ssh/authorized_keys >/dev/null 2>&1; then
+if tem_chave_ssh /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys; then
   echo "==> Desligando o login por senha no SSH (há chave cadastrada); root só com chave"
   rm -f /etc/ssh/sshd_config.d/99-vanellis.conf # versão antiga deste script, que não tinha efeito
   printf '%s\n' '# Gerado por deploy/setup-server.sh' 'PasswordAuthentication no' \
@@ -77,7 +80,7 @@ if [ -s /root/.ssh/authorized_keys ] || ls /home/*/.ssh/authorized_keys >/dev/nu
     echo "!! Configuração do SSH inválida: nada foi alterado no SSH." >&2
   fi
 else
-  echo "!! Nenhuma chave SSH encontrada: o login por senha continua ligado. Cadastre uma chave e rode de novo."
+  echo "!! Nenhuma chave SSH de terminal encontrada: o login por senha continua ligado. Cadastre uma chave e rode de novo."
 fi
 
 echo "==> Memória de troca (swap) de 2 GB"
