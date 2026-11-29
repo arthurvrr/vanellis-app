@@ -2,6 +2,7 @@ import {
   MAX_LINES,
   MAX_QUANTITY,
   lineKey,
+  readSavedCart,
   type CartLine,
   type Selection,
 } from '@vanellis/shared';
@@ -14,8 +15,8 @@ const STORAGE_KEY = 'vanellis:carrinho:v1';
 function load(): CartLine[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? (parsed as CartLine[]) : [];
+    // Nada do que vem do navegador é confiado: item malformado sai, o resto fica (G34).
+    return readSavedCart(raw ? JSON.parse(raw) : []);
   } catch {
     return [];
   }

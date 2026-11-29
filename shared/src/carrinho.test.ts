@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cannotAdd, clampQuantity, lineKey, resolveCart, sumRanges, validSelection, type CartLine } from './carrinho';
+import { cannotAdd, clampQuantity, lineKey, MAX_LINES, MAX_QUANTITY, readSavedCart, resolveCart, sumRanges, validSelection, type CartLine } from './carrinho';
 import { group, line, option, product } from './test-utils';
 
 const tamanho = group({
@@ -171,6 +171,76 @@ describe('resolveCart: quantidade e dados da linha', () => {
     const { valid } = resolveCart([linha], [cupcake]);
     expect(valid).toEqual([
       { line: { ...linha, quantity: 999 }, product: cupcake, estimate: { min: 7992, max: 7992 } },
+    ]);
+  });
+});
+
+describe('carrinho salvo no navegador (G34; C169, C170)', () => {
+  const coxinha = { key: '1', productId: 1, selection: {}, quantity: 10 };
+
+  it('C169: descarta o item malformado e mantém os bons', () => {
+    const salvo = [
+      coxinha,
+      { productId: 2, quantity: 'três', selection: {} },
+      { productId: 3, quantity: 0, selection: {} },
+      { productId: 4, quantity: -2, selection: {} },
+      { productId: 5, quantity: 1.5, selection: {} },
+      { quantity: 1, selection: {} },
+      { productId: 0, quantity: 1, selection: {} },
+      { productId: '6', quantity: 1, selection: {} },
+      { productId: 7, quantity: 1, selection: { 10: 'Morango' } },
+      { productId: 8, quantity: 1, selection: { 10: [1, 'x'] } },
+      { productId: 9, quantity: 1, selection: { grupo: [1] } },
+      { productId: 14, quantity: 1, selection: { '1a': [1] } },
+      { productId: 15, quantity: 1, selection: { a1: [1] } },
+      { productId: 11, quantity: 1, selection: [1, 2] },
+      { productId: 12, quantity: 1 },
+      { productId: 13, quantity: 1, selection: null },
+      null,
+      'texto',
+      42,
+    ];
+    expect(readSavedCart(salvo)).toEqual([coxinha]);
+  });
+
+  it('C169: o que não é lista vira carrinho vazio', () => {
+    for (const v of [null, undefined, {}, 'x', 7, { 0: coxinha }]) expect(readSavedCart(v)).toEqual([]);
+  });
+
+  it('recalcula a chave em vez de confiar na salva', () => {
+    const r = readSavedCart([{ key: 'qualquer', productId: 4, selection: { 20: [9, 7], 10: [3] }, quantity: 2 }]);
+    expect(r).toEqual([{ key: '4|10:3|20:7,9', productId: 4, selection: { 10: [3], 20: [9, 7] }, quantity: 2 }]);
+  });
+
+  it('C170: a mesma combinação repetida vira uma linha com a soma', () => {
+    const r = readSavedCart([
+      { productId: 4, selection: { 10: [3] }, quantity: 5 },
+      coxinha,
+      { productId: 4, selection: { 10: [3] }, quantity: 3 },
+    ]);
+    expect(r).toEqual([
+      { key: '4|10:3', productId: 4, selection: { 10: [3] }, quantity: 8 },
+      coxinha,
+    ]);
+  });
+
+  it('respeita os limites do carrinho: quantidade até 999 e no máximo 100 linhas', () => {
+    expect(readSavedCart([{ productId: 1, selection: {}, quantity: 5000 }])[0]!.quantity).toBe(MAX_QUANTITY);
+    expect(
+      readSavedCart([
+        { productId: 1, selection: {}, quantity: 600 },
+        { productId: 1, selection: {}, quantity: 600 },
+      ])[0]!.quantity,
+    ).toBe(MAX_QUANTITY);
+    const muitos = Array.from({ length: MAX_LINES + 5 }, (_, i) => ({ productId: i + 1, selection: {}, quantity: 1 }));
+    const r = readSavedCart(muitos);
+    expect(r).toHaveLength(MAX_LINES);
+    expect(r.at(-1)!.productId).toBe(MAX_LINES);
+  });
+
+  it('aceita escolha com lista vazia num grupo', () => {
+    expect(readSavedCart([{ productId: 4, selection: { 10: [] }, quantity: 1 }])).toEqual([
+      { key: '4', productId: 4, selection: { 10: [] }, quantity: 1 },
     ]);
   });
 });
