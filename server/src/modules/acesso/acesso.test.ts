@@ -2,7 +2,9 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startTestApp } from '../../test/app';
-import { verifyPassword } from './senha';
+import { eq } from 'drizzle-orm';
+import { appUser } from './schema';
+import { hashPassword, verifyPassword } from './senha';
 import { resetAttempts } from './tentativas';
 
 // A verificação de senha de verdade, contando as chamadas (G07: IP bloqueado não roda o scrypt).
@@ -98,14 +100,21 @@ describe('Login', () => {
     const admin = app.browser();
     await login(admin, 'arthur', 'senha-admin');
 
-    const res = await admin('PUT', '/api/auth/operador/senha', { senha: 'nova-senha-123' });
-    expect(res.status).toBe(200);
-    expect((await operador('GET', '/api/painel/status')).status).toBe(401);
-    expect((await login(app.browser(), 'padaria', 'senha-operador')).status).toBe(401);
-    expect((await login(app.browser(), 'padaria', 'nova-senha-123')).status).toBe(200);
-    // A sessão do superusuário continua.
-    expect((await admin('GET', '/api/painel/status')).status).toBe(200);
-    await admin('PUT', '/api/auth/operador/senha', { senha: 'senha-operador' });
+    try {
+      const res = await admin('PUT', '/api/auth/operador/senha', { senha: 'nova-senha-123' });
+      expect(res.status).toBe(200);
+      expect((await operador('GET', '/api/painel/status')).status).toBe(401);
+      expect((await login(app.browser(), 'padaria', 'senha-operador')).status).toBe(401);
+      expect((await login(app.browser(), 'padaria', 'nova-senha-123')).status).toBe(200);
+      // A sessão do superusuário continua.
+      expect((await admin('GET', '/api/painel/status')).status).toBe(200);
+    } finally {
+      // Volta a senha mesmo se algo acima falhar, para não derrubar os testes seguintes (G27).
+      await app.db
+        .update(appUser)
+        .set({ passwordHash: await hashPassword('senha-operador') })
+        .where(eq(appUser.username, 'padaria'));
+    }
   });
 
   it('recusa senha nova curta', async () => {
