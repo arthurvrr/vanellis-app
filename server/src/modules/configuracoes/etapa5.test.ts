@@ -1,8 +1,9 @@
 // Cenários C84–C88 (etapa 5): modelo da mensagem e frequência dos lembretes.
 
 import { DEFAULT_MESSAGE_TEMPLATE } from '@vanellis/shared';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startTestApp } from '../../test/app';
+import { reviewReminder, storeSettings } from './schema';
 
 let app: Awaited<ReturnType<typeof startTestApp>>;
 let op: ReturnType<typeof app.browser>;
@@ -12,6 +13,11 @@ beforeAll(async () => {
   await op('POST', '/api/auth/login', { usuario: 'padaria', senha: 'senha-operador' });
 });
 afterAll(() => app.stop());
+// Cada teste começa do padrão, sem depender do que o anterior gravou (G27).
+beforeEach(async () => {
+  await app.db.update(storeSettings).set({ messageTemplate: null });
+  await app.db.delete(reviewReminder);
+});
 
 const publico = async () => (await app.browser()('GET', '/api/configuracoes/publicas')).body;
 const SAUDACAO = `Olá, Vanellis! Quero fazer um pedido.\n\n${DEFAULT_MESSAGE_TEMPLATE}`;
@@ -28,6 +34,7 @@ describe('Modelo da mensagem', () => {
   });
 
   it('C86: recusa modelo sem campo obrigatório ou com campo desconhecido', async () => {
+    await op('PUT', '/api/painel/configuracoes', { messageTemplate: SAUDACAO });
     const sem = await op('PUT', '/api/painel/configuracoes', { messageTemplate: SAUDACAO.replace('{itens}', '') });
     expect(sem.status).toBe(400);
     expect(sem.body.error).toMatch('Falta o campo {itens}');

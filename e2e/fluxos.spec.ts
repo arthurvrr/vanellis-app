@@ -63,28 +63,34 @@ test('2. pedido com tele-entrega leva o endereço e o aviso de taxa', async ({ p
 });
 
 test('3. cardápio especial só deixa retirar na data dele', async ({ page }) => {
-  // O operador monta a "Ceia E2E", visível desde hoje, com retirada só daqui a 10 dias.
+  // O operador monta a "Ceia E2E", visível desde hoje, com retirada só daqui a 10 dias. Nome único
+  // por execução e limpeza no fim: a repetição do CI não esbarra no que a primeira tentativa criou (G27).
   await entrarNoPainel(page);
+  const sufixo = Date.now().toString(36);
+  const nomeCeia = `Ceia E2E ${sufixo}`;
+  const nomeChester = `Chester E2E ${sufixo}`;
   const retirada = diaBrasilia(10);
   const api = page.request;
   const cats = await api.post('/api/painel/catalogo/categorias', {
     data: {
-      name: 'Ceia E2E',
+      name: nomeCeia,
       description: 'Ceia de teste',
       coverImageUrl: null,
       special: { visibleFrom: diaBrasilia(0), pickupDates: [retirada] },
     },
   });
   expect(cats.ok()).toBeTruthy();
-  const ceia = (await cats.json()).find((c: { name: string }) => c.name === 'Ceia E2E');
+  const ceia = (await cats.json()).find((c: { name: string }) => c.name === nomeCeia);
+  let id = 0;
+  try {
 
   // Um produto da ceia: cópia da Coxinha, movida para a nova categoria.
   const produtos = await (await api.get('/api/painel/catalogo/produtos')).json();
   const coxinha = produtos.find((p: { name: string }) => p.name === 'Coxinha');
-  const { id } = await (await api.post(`/api/painel/catalogo/produtos/${coxinha.id}/duplicar`, { data: {} })).json();
+  ({ id } = await (await api.post(`/api/painel/catalogo/produtos/${coxinha.id}/duplicar`, { data: {} })).json());
   const form = await (await api.get(`/api/painel/catalogo/produtos/${id}/cadastro`)).json();
   const salvo = await api.put(`/api/painel/catalogo/produtos/${id}`, {
-    data: { ...form, name: 'Chester E2E', categoryIds: [ceia.id], available: true },
+    data: { ...form, name: nomeChester, categoryIds: [ceia.id], available: true },
   });
   expect(salvo.ok()).toBeTruthy();
 
@@ -92,28 +98,43 @@ test('3. cardápio especial só deixa retirar na data dele', async ({ page }) =>
   // RN62), e só consegue escolher a data dela.
   await page.goto('/');
   const [, mes, dia] = retirada.split('-');
-  const cartao = page.getByRole('button', { name: /Cardápio especial.*Ceia E2E/ });
+  const cartao = page.getByRole('button', { name: new RegExp(`Cardápio especial.*${nomeCeia}`) });
   await expect(cartao).toBeVisible();
   await expect(cartao).toContainText(`Retirada em ${dia}/${mes}`);
-  await adicionar(page, 'ceia-e2e', 'Chester E2E');
+  await adicionar(page, ceia.slug, nomeChester);
   await adicionar(page, 'salgados', 'Coxinha');
   await page.goto('/#dados');
 
-  await expect(page.getByText(`Ceia E2E: retirada só em ${dia}/${mes}`)).toBeVisible();
+  await expect(page.getByText(`${nomeCeia}: retirada só em ${dia}/${mes}`)).toBeVisible();
   const dias = page.getByRole('grid', { name: 'Dia da retirada' }).getByRole('button', { disabled: false });
   await expect(dias).toHaveCount(1);
   await expect(dias.first()).toHaveAccessibleName(new RegExp(`^\\S+, ${Number(dia)} de `));
+  } finally {
+    if (id) await api.delete(`/api/painel/catalogo/produtos/${id}`, { data: {} });
+    await api.delete(`/api/painel/catalogo/categorias/${ceia.id}`, { data: {} });
+  }
 });
 
 test('4. reajuste de preço no painel aparece no cardápio', async ({ page }) => {
   await entrarNoPainel(page, '#precos');
-  const campo = page.getByLabel('Preço de Beijinho');
-  await campo.fill('2,35');
-  await page.getByRole('button', { name: 'Salvar 1 alteração' }).click();
-  await expect(page.getByText('1 preço salvo')).toBeVisible();
+  // O preço volta ao original no fim, para a repetição do CI encontrar o mesmo ponto de partida (G27).
+  const grupos = await (await page.request.get('/api/painel/precos')).json();
+  const beijinho = grupos
+    .flatMap((g: { produtos: { id: number; name: string; price: number | null }[] }) => g.produtos)
+    .find((p: { name: string }) => p.name === 'Beijinho');
+  try {
+    const campo = page.getByLabel('Preço de Beijinho');
+    await campo.fill('2,35');
+    await page.getByRole('button', { name: 'Salvar 1 alteração' }).click();
+    await expect(page.getByText('1 preço salvo')).toBeVisible();
 
-  await page.goto('/#doces');
-  await expect(page.getByRole('button', { name: /Beijinho/ }).first()).toContainText('R$ 2,35');
+    await page.goto('/#doces');
+    await expect(page.getByRole('button', { name: /Beijinho/ }).first()).toContainText('R$ 2,35');
+  } finally {
+    await page.request.put('/api/painel/precos', {
+      data: { produtos: [{ id: beijinho.id, price: beijinho.price }], opcoes: [] },
+    });
+  }
 });
 
 test('5. pedidos pausados no painel bloqueiam o envio no site', async ({ page }) => {
