@@ -146,6 +146,40 @@ describe('validSelection', () => {
   it('recusa quando falta escolha obrigatória', () => {
     expect(validSelection(cupcake, { 10: [100] })).toBeNull();
   });
+
+  // G02, C171: um carrinho salvo antes de o operador diminuir o máximo do grupo, ou editado à mão.
+  const pizza = product({
+    id: 7,
+    groups: [
+      group({
+        id: 30,
+        name: 'Sabor',
+        minSelect: 1,
+        maxSelect: 2,
+        options: [option({ id: 300, name: 'Calabresa' }), option({ id: 301, name: 'Marguerita' }), option({ id: 302, name: 'Frango' }), option({ id: 303, name: 'Atum', available: false })],
+      }),
+    ],
+  });
+
+  it('C171: recusa mais escolhas que o máximo do grupo', () => {
+    expect(validSelection(pizza, { 30: [300, 301] })).toEqual({ 30: [300, 301] });
+    expect(validSelection(pizza, { 30: [300, 301, 302] })).toBeNull();
+    // Dentro do máximo, mas com uma opção indisponível: continua recusado.
+    expect(validSelection(pizza, { 30: [300, 303] })).toBeNull();
+    expect(validSelection(cupcake, { 10: [100, 101], 11: [110] })).toBeNull();
+  });
+
+  it('C171: recusa a mesma opção repetida no grupo', () => {
+    expect(validSelection(pizza, { 30: [300, 300] })).toBeNull();
+    expect(validSelection(cupcake, { 10: [100, 100], 11: [110] })).toBeNull();
+  });
+
+  it('C171: o carrinho tira o item que não cabe mais no grupo', () => {
+    const linha = (selection: Record<number, number[]>) => ({ key: 'k', productId: 7, selection, quantity: 1 });
+    const { valid, invalid } = resolveCart([linha({ 30: [300, 301, 302] }), linha({ 30: [301, 301] })], [pizza]);
+    expect(valid).toEqual([]);
+    expect(invalid).toHaveLength(2);
+  });
 });
 
 describe('sumRanges', () => {
