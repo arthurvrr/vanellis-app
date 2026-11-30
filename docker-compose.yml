@@ -80,7 +80,7 @@ services:
   # backup já conferiu e apaga do Drive os de mais de BACKUP_REMOTE_KEEP_DAYS dias. Fica desligada
   # até BACKUP_REMOTE ser definido no .env. Configuração: deploy/BACKUP-DRIVE.md.
   copia-externa:
-    image: rclone/rclone:1.69.1
+    image: rclone/rclone:1.76.0
     restart: unless-stopped
     environment:
       BACKUP_REMOTE: ${BACKUP_REMOTE:-}
