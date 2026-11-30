@@ -2,6 +2,8 @@
 # GHCR; depois, com a aprovação do dono do repositório (ambiente "producao"), manda o servidor
 # trocar para ela. O servidor faz backup, sobe, confere e volta sozinho se algo falhar
 # (deploy/publicar.sh). Só chega na main o que passou pelo CI no pull request (main protegida).
+# Só a main publica: um disparo manual em outro branch (como o `proxima`, a próxima versão em
+# preparo) não compila imagem nem chega ao servidor.
 name: Deploy
 
 on:
@@ -26,6 +28,8 @@ jobs:
   # RQ29: imagem compilada aqui, com o commit embutido (aparece no /api/health).
   imagem:
     name: imagem
+    # Sem isto, um disparo manual no `proxima` trocaria a imagem `latest` e pediria para publicar.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
