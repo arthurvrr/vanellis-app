@@ -60,12 +60,11 @@ const TELAS: Entrada[] = [
     href: '#agenda/especiais',
     keywords: 'natal ano novo véspera 24/12 31/12 combinar',
   },
-  { title: 'Horários lotados', section: 'Agenda', href: '#agenda/lotados', keywords: 'lotou cheio produção fechar horário' },
   {
-    title: 'Restrições de retirada',
+    title: 'Horários sem retirada',
     section: 'Agenda',
-    href: '#agenda/restricoes',
-    keywords: 'almoço a partir horário retirada',
+    href: '#agenda/sem-retirada',
+    keywords: 'lotados lotou cheio produção fechar horário restrições de retirada almoço a partir',
   },
   { title: 'Antecedência e prazo', section: 'Agenda', href: '#agenda/regras', keywords: 'horas meses antes encomenda' },
   {

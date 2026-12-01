@@ -130,6 +130,8 @@ test('C178: textos, ícones e bordas do painel têm contraste mínimo nos dois m
     ['--p-texto-2', '--p-superficie-2', 4.5],
     ['--p-texto', '--p-selecao', 4.5],
     ['--p-texto-2', '--p-selecao', 4.5],
+    ['--p-texto', '--p-segmento', 4.5],
+    ['--p-perigo', '--p-superficie-2', 3],
     ['--p-sobre-destaque', '--p-destaque', 4.5],
     ['--p-sobre-sucesso', '--p-sucesso-forte', 4.5],
     ['--p-perigo', '--p-superficie', 4.5],
