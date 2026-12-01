@@ -180,11 +180,6 @@
   min-width: 8rem;
   font-weight: bold;
 }
-.week__day input {
-  width: 1.2rem;
-  height: 1.2rem;
-  accent-color: var(--p-destaque);
-}
 .week__times {
   display: flex;
   align-items: center;
@@ -348,13 +343,9 @@
 .check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2.6rem;
-}
-.check input {
-  width: 1.15rem;
-  height: 1.15rem;
-  accent-color: var(--p-destaque);
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  cursor: pointer;
 }
 .plist {
   margin-bottom: 1rem;
@@ -688,6 +679,15 @@
   background: var(--p-superficie);
   border-top: 1px solid var(--p-borda);
   box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.12);
+}
+/* No computador, a barra de salvar começa depois da barra lateral, aberta ou recolhida (RF79, RF80). */
+@media (min-width: 901px) {
+  .editor__bar {
+    left: 16rem;
+  }
+  .painel--recolhida .editor__bar {
+    left: 4.5rem;
+  }
 }
 .editor__bar > * {
   max-width: 56rem;

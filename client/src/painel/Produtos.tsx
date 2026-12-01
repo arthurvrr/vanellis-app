@@ -219,7 +219,7 @@ function ListaProdutos({
           + Novo produto
         </a>
         <label className="check">
-          <input type="checkbox" checked={soSemPdv} onChange={(e) => setSoSemPdv(e.target.checked)} />
+          <input type="checkbox" role="switch" className="interruptor" checked={soSemPdv} onChange={(e) => setSoSemPdv(e.target.checked)} />
           Só os sem código PDV ({semPdv})
         </label>
       </div>
@@ -582,7 +582,7 @@ function ListaCategorias({
       />
       <label className="check especial__toggle">
         <input
-          type="checkbox"
+          type="checkbox" role="switch" className="interruptor"
           checked={form.especial}
           onChange={(e) => setForm({ ...form, especial: e.target.checked })}
         />
