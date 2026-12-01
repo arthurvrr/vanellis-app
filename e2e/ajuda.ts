@@ -91,5 +91,6 @@ export async function entrarNoPainel(page: Page, tela = '') {
   await page.getByLabel('Usuário').fill('e2e');
   await page.getByLabel('Senha').fill(SENHA);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
+  // A busca fica no topo de toda tela do painel; o Sair, no celular, fica na barra lateral fechada.
+  await expect(page.getByRole('combobox', { name: /Buscar/ })).toBeVisible();
 }
