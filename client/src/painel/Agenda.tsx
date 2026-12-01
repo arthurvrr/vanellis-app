@@ -86,7 +86,7 @@ function EditorSemana({ value, onChange }: { value: Semana; onChange: (s: Semana
         return (
           <div key={wd} className={d.aberto ? 'week__row' : 'week__row week__row--off'}>
             <label className="week__day">
-              <input type="checkbox" checked={d.aberto} onChange={(e) => set({ aberto: e.target.checked })} />
+              <input type="checkbox" role="switch" className="interruptor" checked={d.aberto} onChange={(e) => set({ aberto: e.target.checked })} />
               {DIAS[wd]}
             </label>
             {d.aberto ? (
@@ -865,7 +865,7 @@ function TeleEntrega({ agenda, muda, ocupado, marcar }: SecaoProps) {
     >
       <form onSubmit={salvar}>
         <label className="check entrega__toggle">
-          <input type="checkbox" checked={d.enabled} onChange={(e) => entrega.set({ ...d, enabled: e.target.checked })} />
+          <input type="checkbox" role="switch" className="interruptor" checked={d.enabled} onChange={(e) => entrega.set({ ...d, enabled: e.target.checked })} />
           Oferecer tele-entrega no site
         </label>
         {d.enabled && (

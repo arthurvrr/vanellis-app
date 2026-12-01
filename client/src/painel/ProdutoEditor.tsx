@@ -498,12 +498,12 @@ export function ProdutoEditor({
           </p>
         )}
         <label className="check">
-          <input type="checkbox" checked={form.available} onChange={(e) => set({ available: e.target.checked })} />
+          <input type="checkbox" role="switch" className="interruptor" checked={form.available} onChange={(e) => set({ available: e.target.checked })} />
           Disponível no cardápio
         </label>
         <label className="check">
           <input
-            type="checkbox"
+            type="checkbox" role="switch" className="interruptor"
             checked={form.priceHidden}
             onChange={(e) => set({ priceHidden: e.target.checked })}
           />
@@ -591,7 +591,7 @@ export function ProdutoEditor({
               {kg ? (
                 <label className="check">
                   <input
-                    type="checkbox"
+                    type="checkbox" role="switch" className="interruptor"
                     checked={g.hasWeight}
                     onChange={(e) => setGroup(gi, { hasWeight: e.target.checked })}
                   />
@@ -600,7 +600,7 @@ export function ProdutoEditor({
               ) : (
                 <label className="check">
                   <input
-                    type="checkbox"
+                    type="checkbox" role="switch" className="interruptor"
                     checked={g.hasPdv}
                     onChange={(e) => setGroup(gi, { hasPdv: e.target.checked })}
                   />
@@ -609,7 +609,7 @@ export function ProdutoEditor({
               )}
               <label className="check">
                 <input
-                  type="checkbox"
+                  type="checkbox" role="switch" className="interruptor"
                   checked={g.controlsImage}
                   onChange={(e) => setGroup(gi, { controlsImage: e.target.checked })}
                 />
@@ -681,7 +681,7 @@ export function ProdutoEditor({
                   )}
                   <label className="check opcao__on">
                     <input
-                      type="checkbox"
+                      type="checkbox" role="switch" className="interruptor"
                       checked={o.available}
                       onChange={(e) => setOption(gi, oi, { available: e.target.checked })}
                     />
