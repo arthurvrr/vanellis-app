@@ -36,7 +36,7 @@ test('C142: o sino conta os avisos e a tela Avisos lista cada um com o atalho', 
   await expect(item).toContainText('O cardápio do site está sem valores.');
   await item.getByRole('link', { name: 'Mostrar preços' }).click();
   await expect(page).toHaveURL(/#inicio$/);
-  await expect(page.getByRole('button', { name: 'Mostrar preços' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Ocultar preços' })).toBeChecked();
 });
 
 test('C139: backup atrasado deixa o sino vermelho; resolvido, fica no histórico até o Ciente', async ({ page }) => {
@@ -60,10 +60,10 @@ test('C143: o Início resume os avisos, mantém os interruptores e leva para a t
   page,
 }) => {
   await entrarNoPainel(page, '#inicio');
-  await page.getByRole('button', { name: 'Pausar pedidos' }).click();
+  await page.getByRole('switch', { name: 'Pausar pedidos' }).check();
   const resumo = page.getByRole('region', { name: 'Avisos' });
   await expect(resumo.getByText('Pedidos pausados')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Retomar pedidos' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Pausar pedidos' })).toBeChecked();
   await resumo.getByRole('link', { name: /Ver todos os avisos/ }).click();
   await expect(page).toHaveURL(/#avisos$/);
   await expect(historico(page).getByText(/Pedidos pausados por e2e/)).toBeVisible();

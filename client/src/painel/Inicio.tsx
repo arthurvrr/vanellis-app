@@ -36,10 +36,14 @@ export function Inicio({ avisos, onMudou, onAuthError }: InicioProps) {
     if (!status) return;
     setErro(null);
     setSalvando(key);
+    // O interruptor muda na hora; se o servidor recusar, volta como estava.
+    const antes = status;
+    setStatus({ ...status, [key]: !status[key] });
     try {
-      setStatus(await api.setStatus({ [key]: !status[key] }));
+      setStatus(await api.setStatus({ [key]: !antes[key] }));
       await onMudou();
     } catch (e) {
+      setStatus(antes);
       if (!onAuthError(e)) setErro(e instanceof Error ? e.message : String(e));
     } finally {
       setSalvando(null);
@@ -60,48 +64,41 @@ export function Inicio({ avisos, onMudou, onAuthError }: InicioProps) {
         </p>
       )}
 
-      <div className="switches">
-        <article className="switch">
-          <div>
-            <h3>Pedidos pelo site</h3>
-            <p className={status.ordersPaused ? 'switch__state switch__state--off' : 'switch__state'}>
-              {status.ordersPaused ? 'Pausados' : 'Abertos'}
-            </p>
-            <p className="field__help">
-              Pausado, o cliente vê o cardápio mas não consegue enviar pedidos. Use em feriados ou quando a produção
-              lotar.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="switch__btn"
-            disabled={salvando !== null}
-            onClick={() => toggle('ordersPaused')}
-          >
-            {status.ordersPaused ? 'Retomar pedidos' : 'Pausar pedidos'}
-          </button>
-        </article>
-
-        <article className="switch">
-          <div>
-            <h3>Preços no site</h3>
-            <p className={status.pricesHidden ? 'switch__state switch__state--off' : 'switch__state'}>
-              {status.pricesHidden ? 'Ocultos' : 'Visíveis'}
-            </p>
-            <p className="field__help">
-              Ocultos, o site não mostra nenhum valor, nem na mensagem do pedido. Use enquanto os preços estiverem
-              desatualizados.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="switch__btn"
-            disabled={salvando !== null}
-            onClick={() => toggle('pricesHidden')}
-          >
-            {status.pricesHidden ? 'Mostrar preços' : 'Ocultar preços'}
-          </button>
-        </article>
+      {/* Pausar pedidos (RF24) e ocultar preços (RF39) como nos Ajustes do iPhone (RF82). */}
+      <div className="ajustes">
+        <div className="ajuste">
+          <label className="ajuste__linha">
+            <span className="ajuste__titulo">Pausar pedidos</span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="interruptor"
+              checked={status.ordersPaused}
+              disabled={salvando !== null}
+              onChange={() => toggle('ordersPaused')}
+            />
+          </label>
+          <p className="field__help">
+            Pausado, o cliente vê o cardápio mas não consegue enviar pedidos. Use em feriados ou quando a produção lotar.
+          </p>
+        </div>
+        <div className="ajuste">
+          <label className="ajuste__linha">
+            <span className="ajuste__titulo">Ocultar preços</span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="interruptor"
+              checked={status.pricesHidden}
+              disabled={salvando !== null}
+              onChange={() => toggle('pricesHidden')}
+            />
+          </label>
+          <p className="field__help">
+            Ocultos, o site não mostra nenhum valor, nem na mensagem do pedido. Use enquanto os preços estiverem
+            desatualizados.
+          </p>
+        </div>
       </div>
     </section>
   );

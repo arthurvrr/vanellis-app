@@ -1798,3 +1798,38 @@
 .cardapios__secao {
   margin-left: 0.4rem;
 }
+
+/* ---------- Ajustes do Início (RF82): linhas no estilo dos Ajustes do iPhone ---------- */
+.ajustes {
+  margin-top: 1rem;
+  border: 1px solid var(--p-borda);
+  border-radius: 12px;
+  background: var(--p-superficie);
+  overflow: hidden;
+}
+.ajuste {
+  padding: 0.5rem 1rem 0.85rem;
+}
+.ajuste + .ajuste {
+  border-top: 1px solid var(--p-borda);
+}
+.ajuste__linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.ajuste__titulo {
+  font-weight: 600;
+  font-size: 1rem;
+}
+.ajuste .field__help {
+  margin: 0;
+  color: var(--p-texto-2);
+}
+.interruptor:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
