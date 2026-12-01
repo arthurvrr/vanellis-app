@@ -312,7 +312,27 @@ export function PainelApp() {
             <p className="sidebar__titulo" id={`grupo-${g.id}`}>
               {g.nome}
             </p>
-            <ul>{g.secoes.map((id) => renderSecao(SECOES.find((s) => s.id === id)!))}</ul>
+            <ul>
+              {g.secoes.map((id) => renderSecao(SECOES.find((s) => s.id === id)!))}
+              {/* O cardápio do site numa nova aba, sem perder o painel (RF83). */}
+              {g.id === 'geral' && (
+                <li className="sidebar__sec">
+                  <a
+                    href="/"
+                    target="_blank"
+                    rel="noopener"
+                    className="sidebar__link"
+                    aria-label="Ver cardápio, abre em nova aba"
+                  >
+                    <Icone d="M4 10l1.5-5h13L20 10M4 10v10h16V10M4 10h16M9 20v-5h6v5" />
+                    <span className="sidebar__nome">Ver cardápio</span>
+                    <span className="sidebar__externo">
+                      <Icone d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                    </span>
+                  </a>
+                </li>
+              )}
+            </ul>
           </div>
         ))}
         <div className="sidebar__fim">

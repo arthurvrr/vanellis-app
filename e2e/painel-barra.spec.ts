@@ -189,3 +189,15 @@ test('C186: tocar num ícone abre a tela com a barra inteira, e a seta fixa a ba
   expect(await largura(page)).toBeGreaterThan(200);
   await expect(menu(page).getByRole('button', { name: 'Recolher barra lateral' })).toBeVisible();
 });
+
+test('C190: "Ver cardápio" abre o cardápio numa nova aba e o painel continua onde estava', async ({ page }) => {
+  await entrarNoPainel(page, '#agenda');
+  const link = menu(page).getByRole('link', { name: /^Ver cardápio/ });
+  await expect(link).toHaveAccessibleName(/nova aba/);
+  const [aba] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await aba.waitForLoadState();
+  expect(new URL(aba.url()).pathname).toBe('/');
+  await expect(aba.getByRole('button', { name: /Coxinha/ }).first().or(aba.getByRole('heading').first())).toBeVisible();
+  await expect(page).toHaveURL(/\/painel\/#agenda$/);
+  await aba.close();
+});

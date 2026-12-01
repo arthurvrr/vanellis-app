@@ -880,6 +880,10 @@
 .sidebar__nome {
   flex: 1;
 }
+.sidebar__externo svg {
+  width: 16px;
+  height: 16px;
+}
 .sidebar__link:hover {
   background: var(--p-superficie-2);
 }
@@ -1095,6 +1099,7 @@
     font-size: 0.68rem;
     line-height: 1.15rem;
   }
+  .sidebar--rail .sidebar__externo,
   .sidebar--rail .sidebar__sub,
   .sidebar--rail .aparencia {
     display: none;
