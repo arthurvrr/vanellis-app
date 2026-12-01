@@ -1,15 +1,5 @@
-/* Painel do operador: reaproveita as cores e componentes do site (global.css). */
+/* Painel do operador: tema neutro próprio (tema.css), sem nada da marca (RF77, RN87). */
 
-.painel__header h1 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-.painel__user {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  font-size: 0.9rem;
-}
 .painel__page {
   max-width: 44rem;
   margin: 0 auto;
@@ -773,73 +763,152 @@
   justify-self: start;
 }
 
-/* ---------- Estrutura do painel: barra lateral com seções e subseções ---------- */
-.painel__header {
-  gap: 0.75rem;
+/* ---------- Estrutura do painel (RF79): barra lateral com tudo e topo só com a busca ---------- */
+.painel {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
 }
-.painel__header .header__logo {
-  margin-right: auto;
+.painel__coluna {
+  min-width: 0;
+}
+/* O topo não tem fundo próprio: a busca fica sobre o fundo da página. */
+.painel__topo {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  backdrop-filter: blur(12px);
+}
+.painel__topo .busca {
+  flex: 1 1 auto;
+  max-width: 36rem;
+  margin: 0 auto;
 }
 .painel__burger {
+  position: relative;
   display: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
   align-items: center;
   justify-content: center;
   border: 0;
+  border-radius: 10px;
   background: none;
   color: var(--p-texto);
   cursor: pointer;
 }
-.painel__body {
-  display: grid;
-  grid-template-columns: 15.5rem minmax(0, 1fr);
-  align-items: start;
+.painel__ponto {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--p-perigo-forte);
 }
 .painel__main {
   min-width: 0;
-  padding-top: 1rem;
 }
+
 .sidebar {
   position: sticky;
-  top: 3.6rem;
-  height: calc(100vh - 3.6rem);
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   padding: 1rem 0.75rem;
   box-sizing: border-box;
   background: var(--p-superficie);
   border-right: 1px solid var(--p-borda);
-  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
 }
 .sidebar ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
+.sidebar__marca {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.75rem 0.75rem;
+  color: var(--p-texto);
+}
+.sidebar__marca h1 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.sidebar__grupo {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--p-borda);
+}
+.sidebar__titulo {
+  margin: 0 0 0.35rem;
+  padding: 0 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--p-texto-2);
+}
 .sidebar__sec + .sidebar__sec {
-  margin-top: 0.25rem;
+  margin-top: 0.15rem;
 }
 .sidebar__link {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.6rem 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  box-sizing: border-box;
   border-radius: 10px;
   color: var(--p-texto);
   text-decoration: none;
-  font-weight: 600;
-  font-size: 1.02rem;
+  font-size: 0.98rem;
+}
+.sidebar__link svg {
+  color: var(--p-texto-2);
+  flex: none;
+}
+.sidebar__nome {
+  flex: 1;
 }
 .sidebar__link:hover {
   background: var(--p-superficie-2);
 }
 .sidebar__sec--on > .sidebar__link {
+  background: var(--p-selecao);
+  font-weight: 600;
+}
+.sidebar__sec--on > .sidebar__link svg {
+  color: var(--p-texto);
+}
+/* Número de avisos no item Avisos (RN90): neutro; vermelho com problema de sistema. */
+.sidebar__contador {
+  min-width: 1.4rem;
+  padding: 0 0.4rem;
+  box-sizing: border-box;
+  border-radius: 999px;
   background: var(--p-destaque);
   color: var(--p-sobre-destaque);
-  box-shadow: var(--p-sombra-1);
+  font-size: 0.75rem;
+  font-weight: bold;
+  line-height: 1.4rem;
+  text-align: center;
+}
+.sidebar__contador--vermelho {
+  background: var(--p-perigo-forte);
+  color: var(--p-sobre-perigo);
 }
 .sidebar__sub {
-  margin: 0.35rem 0 0.5rem 1.35rem !important;
+  margin: 0.25rem 0 0.4rem 1.35rem !important;
   padding-left: 0.75rem !important;
   border-left: 2px solid var(--p-borda);
 }
@@ -849,17 +918,57 @@
   border-radius: 8px;
   color: var(--p-texto-2);
   text-decoration: none;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
 }
 .sidebar__item:hover {
   background: var(--p-superficie-2);
   color: var(--p-texto);
 }
 .sidebar__item--on {
-  background: var(--p-selecao);
+  background: var(--p-superficie-2);
   color: var(--p-texto);
   font-weight: bold;
-  box-shadow: inset 3px 0 0 var(--p-destaque);
+}
+.sidebar__fim {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--p-borda);
+}
+.sidebar__fim .aparencia {
+  margin: 0 0.75rem 0.75rem;
+}
+.sidebar__sessao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.5rem;
+  padding: 0 0.75rem;
+}
+.sidebar__usuario {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar__papel {
+  grid-row: 2;
+  font-size: 0.8rem;
+  color: var(--p-texto-2);
+}
+.sidebar__sair {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--p-borda-forte);
+  border-radius: 999px;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+  font: inherit;
+  cursor: pointer;
+}
+.sidebar__sair:hover {
+  background: var(--p-superficie-2);
 }
 .agenda__block {
   scroll-margin-top: 5rem;
@@ -867,38 +976,37 @@
 .painel__scrim {
   display: none;
 }
-/* Celular e tablet: a barra vira um menu que abre pelo ☰ */
+/* Celular e tablet: a barra abre por cima da tela pelo botão do menu. */
 @media (max-width: 900px) {
+  .painel {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .painel__burger {
     display: inline-flex;
   }
-  .painel__body {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .sidebar {
     position: fixed;
-    top: 3.6rem;
+    top: 0;
     left: 0;
     bottom: 0;
     height: auto;
     width: min(18rem, 85vw);
     z-index: 20;
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
     box-shadow: var(--p-sombra-3);
   }
   .sidebar--open {
     transform: none;
+    visibility: visible;
   }
   .painel__scrim {
     display: block;
     position: fixed;
-    inset: 3.6rem 0 0 0;
+    inset: 0;
     z-index: 15;
     background: var(--p-scrim);
-  }
-  .painel__user span {
-    display: none;
   }
 }
 
@@ -1424,43 +1532,6 @@
 }
 
 /* ---------- Central de avisos (RF66–RF68) ---------- */
-.sino {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
-  color: var(--p-destaque);
-  flex: none;
-}
-.sino:hover,
-.sino:focus-visible {
-  background: var(--p-superficie-2);
-}
-.sino__numero {
-  position: absolute;
-  top: 0.2rem;
-  right: 0.1rem;
-  min-width: 1.25rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--p-destaque);
-  color: var(--p-sobre-destaque);
-  font-size: 0.75rem;
-  font-weight: bold;
-  line-height: 1.25rem;
-  text-align: center;
-}
-.sino--vermelho {
-  color: var(--p-perigo);
-}
-.sino--vermelho .sino__numero {
-  background: var(--p-perigo-forte);
-  color: var(--p-sobre-perigo);
-}
-
 .avisos section {
   margin-bottom: 1.5rem;
 }

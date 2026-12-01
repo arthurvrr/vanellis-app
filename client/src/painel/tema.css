@@ -108,42 +108,6 @@ body {
   text-align: center;
 }
 
-.header {
-  background: var(--p-superficie);
-  border-bottom: 1px solid var(--p-borda);
-  padding: 0.5rem 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-.header h1 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-.header__logo {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  font-weight: 600;
-  color: var(--p-texto);
-}
-.header__cart {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  border: 1px solid var(--p-borda-forte);
-  background: var(--p-superficie);
-  color: var(--p-texto);
-  border-radius: 999px;
-  padding: 0.4rem 0.9rem;
-  font: inherit;
-  cursor: pointer;
-}
-
 .link {
   border: 0;
   background: none;

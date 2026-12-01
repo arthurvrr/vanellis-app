@@ -21,7 +21,7 @@ interface SubItem {
   soAdmin?: boolean;
 }
 interface Secao {
-  id: 'inicio' | 'produtos' | 'agenda' | 'configuracoes';
+  id: 'inicio' | 'avisos' | 'produtos' | 'agenda' | 'configuracoes';
   nome: string;
   href: string;
   icone: ReactNode;
@@ -34,14 +34,19 @@ const Icone = ({ d }: { d: string }) => (
   </svg>
 );
 
-// Barra lateral: grandes seções e, dentro de cada uma, as configurações específicas. As
-// próximas telas do doc (Preços, Cardápios especiais, Tele-entrega...) entram aqui.
+// Barra lateral (RF79): as telas e, dentro de cada uma, as configurações específicas.
 const SECOES: Secao[] = [
   {
     id: 'inicio',
     nome: 'Início',
     href: '#inicio',
     icone: <Icone d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  },
+  {
+    id: 'avisos',
+    nome: 'Avisos',
+    href: '#avisos',
+    icone: <Icone d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0" />,
   },
   {
     id: 'produtos',
@@ -105,32 +110,26 @@ function mesmaTelaComSecoes(de: string, para: string): boolean {
   return base(de) === base(para) && (base(para) === 'agenda' || base(para) === 'configuracoes');
 }
 
-const secaoDaTela = (t: Tela): Secao['id'] =>
-  t === 'contas' ? 'configuracoes' : t === 'precos' ? 'produtos' : t === 'avisos' ? 'inicio' : t;
+/** Grupos da barra lateral, cada um com título (RF79). */
+const GRUPOS: { id: string; nome: string; secoes: Secao['id'][] }[] = [
+  { id: 'geral', nome: 'Geral', secoes: ['inicio', 'avisos'] },
+  { id: 'loja', nome: 'Loja', secoes: ['produtos', 'agenda'] },
+  { id: 'sistema', nome: 'Sistema', secoes: ['configuracoes'] },
+];
 
-/** De quanto em quanto tempo o sino confere os avisos com a tela parada. */
-const SINO_MS = 60_000;
+const secaoDaTela = (t: Tela): Secao['id'] => (t === 'contas' ? 'configuracoes' : t === 'precos' ? 'produtos' : t);
 
-/** Sino do topo (RF66): número de avisos, em vermelho quando há problema de sistema (RN71, RN72). */
-function Sino({ dados }: { dados: AvisosDTO | null }) {
+/** De quanto em quanto tempo os avisos são conferidos com a tela parada. */
+const AVISOS_MS = 60_000;
+
+/**
+ * Nome do item Avisos para leitores de tela (RN90): o número de avisos e, em vermelho, o
+ * problema de sistema (RN71, RN72). É o que o sino do topo dizia.
+ */
+function nomeDosAvisos(dados: AvisosDTO | null): string {
   const total = dados?.sino.total ?? 0;
-  const vermelho = dados?.sino.vermelho ?? false;
-  const nome = total === 0 ? 'Avisos: nenhum' : `Avisos: ${total}${vermelho ? ', há problema de sistema' : ''}`;
-  return (
-    <a href="#avisos" className={vermelho ? 'sino sino--vermelho' : 'sino'} aria-label={nome} title={nome}>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-        <path
-          d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      {total > 0 && <span className="sino__numero">{total}</span>}
-    </a>
-  );
+  if (total === 0) return 'Avisos: nenhum';
+  return `Avisos: ${total}${dados?.sino.vermelho ? ', há problema de sistema' : ''}`;
 }
 
 // Painel do operador. Sem sessão, mostra o login (cenário C4).
@@ -157,7 +156,7 @@ export function PainelApp() {
         return;
       }
       hashAnterior.current = window.location.hash;
-      // A outra tela pode ter mudado algo que gera aviso (PDV, cardápio especial): o sino confere.
+      // A outra tela pode ter mudado algo que gera aviso (PDV, cardápio especial): os avisos são conferidos.
       api
         .avisos()
         .then(setAvisos)
@@ -179,7 +178,7 @@ export function PainelApp() {
     return false;
   }, []);
 
-  /** Os avisos valem para o sino e para as telas Início e Avisos; recarregados a cada troca de tela. */
+  /** Os avisos valem para o item Avisos e para as telas Início e Avisos; recarregados a cada troca de tela. */
   const recarregarAvisos = useCallback(async () => {
     try {
       setAvisos(await api.avisos());
@@ -198,7 +197,7 @@ export function PainelApp() {
         .then(setAvisos)
         .catch((e: unknown) => onAuthError(e));
     void carregar();
-    const timer = setInterval(() => void carregar(), SINO_MS);
+    const timer = setInterval(() => void carregar(), AVISOS_MS);
     return () => clearInterval(timer);
   }, [logado, onAuthError]);
 
@@ -220,74 +219,96 @@ export function PainelApp() {
     (href === '#produtos' && (hash === '#produtos-sem-pdv' || hash === '')) ||
     (hash === '' && href === '#inicio');
 
+  const totalAvisos = avisos?.sino.total ?? 0;
+  const renderSecao = (s: Secao) => {
+    const ativa = s.id === secaoAtual;
+    const itens = (s.itens ?? []).filter((i) => !i.soAdmin || admin);
+    const ehAvisos = s.id === 'avisos';
+    return (
+      <li key={s.id} className={ativa ? 'sidebar__sec sidebar__sec--on' : 'sidebar__sec'}>
+        <a
+          href={s.href}
+          className="sidebar__link"
+          aria-current={ativa && !itens.length ? 'page' : undefined}
+          aria-label={ehAvisos ? nomeDosAvisos(avisos) : undefined}
+        >
+          {s.icone}
+          <span className="sidebar__nome">{s.nome}</span>
+          {ehAvisos && totalAvisos > 0 && (
+            <span className={avisos?.sino.vermelho ? 'sidebar__contador sidebar__contador--vermelho' : 'sidebar__contador'}>
+              {totalAvisos}
+            </span>
+          )}
+        </a>
+        {ativa && itens.length > 0 && (
+          <ul className="sidebar__sub">
+            {itens.map((i) => (
+              <li key={i.href}>
+                <a
+                  href={i.href}
+                  className={subAtivo(i.href) ? 'sidebar__item sidebar__item--on' : 'sidebar__item'}
+                  aria-current={subAtivo(i.href) ? 'page' : undefined}
+                >
+                  {i.nome}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+    );
+  };
+
   return (
     <div className="painel">
-      <header className="header painel__header">
-        <button
-          type="button"
-          className="painel__burger"
-          aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
-          aria-expanded={menuAberto}
-          aria-controls="painel-menu"
-          onClick={() => setMenuAberto((v) => !v)}
-        >
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <path
-              d={menuAberto ? 'M6 6l12 12M18 6L6 18' : 'M3 6h18M3 12h18M3 18h18'}
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-        <h1 className="header__logo">Painel</h1>
-        <BuscaPainel admin={admin} />
-        <Sino dados={avisos} />
-        <div className="painel__user">
-          <span>
-            {sessao.usuario}
-            {admin && ' (superusuário)'}
-          </span>
-          <button type="button" className="header__cart" onClick={sair}>
-            Sair
-          </button>
+      {menuAberto && <div className="painel__scrim" onClick={() => setMenuAberto(false)} aria-hidden="true" />}
+      <nav id="painel-menu" className={menuAberto ? 'sidebar sidebar--open' : 'sidebar'} aria-label="Menu do painel">
+        <div className="sidebar__marca">
+          <Icone d="M4 5h16v14H4zM4 9h16M9 9v10" />
+          <h1>Painel</h1>
         </div>
-      </header>
-
-      <div className="painel__body">
-        {menuAberto && <div className="painel__scrim" onClick={() => setMenuAberto(false)} aria-hidden="true" />}
-        <nav id="painel-menu" className={menuAberto ? 'sidebar sidebar--open' : 'sidebar'} aria-label="Menu do painel">
-          <ul>
-            {SECOES.map((s) => {
-              const ativa = s.id === secaoAtual;
-              const itens = (s.itens ?? []).filter((i) => !i.soAdmin || admin);
-              return (
-                <li key={s.id} className={ativa ? 'sidebar__sec sidebar__sec--on' : 'sidebar__sec'}>
-                  <a href={s.href} className="sidebar__link" aria-current={ativa && !itens.length ? 'page' : undefined}>
-                    {s.icone}
-                    {s.nome}
-                  </a>
-                  {ativa && itens.length > 0 && (
-                    <ul className="sidebar__sub">
-                      {itens.map((i) => (
-                        <li key={i.href}>
-                          <a
-                            href={i.href}
-                            className={subAtivo(i.href) ? 'sidebar__item sidebar__item--on' : 'sidebar__item'}
-                            aria-current={subAtivo(i.href) ? 'page' : undefined}
-                          >
-                            {i.nome}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+        {GRUPOS.map((g) => (
+          <div key={g.id} className="sidebar__grupo" role="group" aria-labelledby={`grupo-${g.id}`}>
+            <p className="sidebar__titulo" id={`grupo-${g.id}`}>
+              {g.nome}
+            </p>
+            <ul>{g.secoes.map((id) => renderSecao(SECOES.find((s) => s.id === id)!))}</ul>
+          </div>
+        ))}
+        <div className="sidebar__fim">
           <Aparencia />
-        </nav>
+          <div className="sidebar__sessao" role="group" aria-label="Sessão">
+            <span className="sidebar__usuario">{sessao.usuario}</span>
+            <span className="sidebar__papel">{admin ? 'Superusuário' : 'Operador'}</span>
+            <button type="button" className="sidebar__sair" onClick={sair}>
+              Sair
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <div className="painel__coluna">
+        <header className="painel__topo">
+          <button
+            type="button"
+            className="painel__burger"
+            aria-label={`${menuAberto ? 'Fechar menu' : 'Abrir menu'}${totalAvisos > 0 ? ', há avisos' : ''}`}
+            aria-expanded={menuAberto}
+            aria-controls="painel-menu"
+            onClick={() => setMenuAberto((v) => !v)}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path
+                d={menuAberto ? 'M6 6l12 12M18 6L6 18' : 'M3 6h18M3 12h18M3 18h18'}
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+            {totalAvisos > 0 && <span className="painel__ponto" aria-hidden="true" />}
+          </button>
+          <BuscaPainel admin={admin} />
+        </header>
 
         <div className="painel__main">
           {atual === 'inicio' && <Inicio avisos={avisos} onMudou={recarregarAvisos} onAuthError={onAuthError} />}
