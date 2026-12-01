@@ -12,6 +12,7 @@ import { Login } from './Login';
 import { Precos } from './Precos';
 import { Produtos } from './Produtos';
 import { podeSair } from './saida';
+import { barraRecolhida, guardarBarra } from './tema';
 
 type Tela = 'inicio' | 'avisos' | 'produtos' | 'precos' | 'agenda' | 'configuracoes' | 'contas';
 
@@ -138,6 +139,13 @@ export function PainelApp() {
   const [tela, setTela] = useState<Tela>(telaDoEndereco);
   const [hash, setHash] = useState(window.location.hash);
   const [menuAberto, setMenuAberto] = useState(false);
+  // Barra recolhida no computador (RF80, RN91): guardada no aparelho; espiando = aberta por cima.
+  const [recolhida, setRecolhida] = useState(barraRecolhida);
+  const [espiando, setEspiando] = useState(false);
+  const mudarRecolhida = (r: boolean) => {
+    setRecolhida(r);
+    guardarBarra(r);
+  };
   const [avisos, setAvisos] = useState<AvisosDTO | null>(null);
   const hashAnterior = useRef(window.location.hash);
 
@@ -260,12 +268,44 @@ export function PainelApp() {
   };
 
   return (
-    <div className="painel">
+    <div className={recolhida ? 'painel painel--recolhida' : 'painel'}>
       {menuAberto && <div className="painel__scrim" onClick={() => setMenuAberto(false)} aria-hidden="true" />}
-      <nav id="painel-menu" className={menuAberto ? 'sidebar sidebar--open' : 'sidebar'} aria-label="Menu do painel">
+      <nav
+        id="painel-menu"
+        className={[
+          'sidebar',
+          menuAberto && 'sidebar--open',
+          recolhida && (espiando ? 'sidebar--espiada' : 'sidebar--rail'),
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        aria-label="Menu do painel"
+        onMouseEnter={() => setEspiando(true)}
+        onMouseLeave={() => setEspiando(false)}
+        onFocus={() => setEspiando(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setEspiando(false);
+        }}
+      >
         <div className="sidebar__marca">
           <Icone d="M4 5h16v14H4zM4 9h16M9 9v10" />
           <h1>Painel</h1>
+          <button
+            type="button"
+            className="sidebar__recolher"
+            aria-label={recolhida ? 'Fixar barra lateral aberta' : 'Recolher barra lateral'}
+            title={recolhida ? 'Fixar barra lateral aberta' : 'Recolher barra lateral'}
+            onClick={(e) => {
+              mudarRecolhida(!recolhida);
+              // Recolhida pela seta, a barra fecha já, mesmo com o foco ainda no botão.
+              if (!recolhida) {
+                e.currentTarget.blur();
+                setEspiando(false);
+              }
+            }}
+          >
+            <Icone d={recolhida ? 'M10 6l6 6-6 6' : 'M14 6l-6 6 6 6'} />
+          </button>
         </div>
         {GRUPOS.map((g) => (
           <div key={g.id} className="sidebar__grupo" role="group" aria-labelledby={`grupo-${g.id}`}>
@@ -281,7 +321,8 @@ export function PainelApp() {
             <span className="sidebar__usuario">{sessao.usuario}</span>
             <span className="sidebar__papel">{admin ? 'Superusuário' : 'Operador'}</span>
             <button type="button" className="sidebar__sair" onClick={sair}>
-              Sair
+              <Icone d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10" />
+              <span className="sidebar__sair-texto">Sair</span>
             </button>
           </div>
         </div>

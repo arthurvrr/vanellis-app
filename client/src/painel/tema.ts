@@ -13,8 +13,12 @@ export function modoGuardado(): ModoPainel {
   }
 }
 
+/** Avisa a tela (o interruptor) que o modo aplicado mudou. */
+export const EVENTO_MODO = 'painel:modo';
+
 export function aplicarModo(modo: ModoPainel = modoGuardado()) {
   document.documentElement.dataset.modo = modoEfetivo(modo, aparelho().matches);
+  window.dispatchEvent(new Event(EVENTO_MODO));
 }
 
 export function guardarModo(modo: ModoPainel) {
@@ -26,7 +30,27 @@ export function guardarModo(modo: ModoPainel) {
   aplicarModo(modo);
 }
 
-/** No automático, o painel muda junto quando o aparelho troca de modo com a tela aberta. */
+/** Sem escolha guardada, o painel muda junto quando o aparelho troca de modo com a tela aberta. */
 export function acompanharAparelho() {
   aparelho().addEventListener('change', () => aplicarModo());
+}
+
+/** Barra lateral recolhida no computador (RF80, RN91), guardada no navegador do aparelho. */
+const CHAVE_BARRA = 'painel:barra';
+
+export function barraRecolhida(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_BARRA) === 'recolhida';
+  } catch {
+    return false;
+  }
+}
+
+export function guardarBarra(recolhida: boolean) {
+  try {
+    if (recolhida) localStorage.setItem(CHAVE_BARRA, 'recolhida');
+    else localStorage.removeItem(CHAVE_BARRA);
+  } catch {
+    // Sem armazenamento, vale só até recarregar.
+  }
 }

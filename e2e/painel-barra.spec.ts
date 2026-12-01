@@ -34,7 +34,7 @@ test('C179: o topo tem só a busca, sem barra de outra cor', async ({ page }) =>
 
   await expect(menu(page).getByRole('button', { name: 'Sair' })).toBeVisible();
   await expect(avisos(page)).toBeVisible();
-  await expect(menu(page).getByRole('radiogroup', { name: 'Aparência' })).toBeVisible();
+  await expect(menu(page).getByRole('switch', { name: 'Modo escuro' })).toBeVisible();
 });
 
 test('C180: as telas ficam em grupos, e a aberta mostra os subitens', async ({ page }) => {
@@ -116,7 +116,7 @@ test('C183: no celular, o topo tem o menu e a busca, e a barra abre por cima da 
   await abrir.click();
   await expect(menu(page)).toBeVisible();
   await expect(menu(page).getByRole('button', { name: 'Sair' })).toBeVisible();
-  await expect(menu(page).getByRole('radiogroup', { name: 'Aparência' })).toBeVisible();
+  await expect(menu(page).getByRole('switch', { name: 'Modo escuro' })).toBeVisible();
   // Tocar fora da barra fecha.
   await page.mouse.click(380, 400);
   await expect(menu(page)).toBeHidden();
@@ -125,4 +125,67 @@ test('C183: no celular, o topo tem o menu e a busca, e a barra abre por cima da 
   await menu(page).getByRole('link', { name: 'Agenda' }).click();
   await expect(page).toHaveURL(/#agenda$/);
   await expect(menu(page)).toBeHidden();
+});
+
+// Barra recolhida no computador (RF80, RN91; C184–C186).
+const largura = (page: Page) => menu(page).evaluate((el) => el.getBoundingClientRect().width);
+const inicioDoConteudo = (page: Page) =>
+  page.locator('.painel__main').evaluate((el) => el.getBoundingClientRect().left);
+const longeDaBarra = (page: Page) => page.mouse.move(900, 400);
+
+test('C184: a seta recolhe a barra para só os ícones, e ela continua recolhida ao recarregar', async ({ page }) => {
+  await entrarNoPainel(page);
+  await longeDaBarra(page);
+  expect(await largura(page)).toBeGreaterThan(200);
+  const antes = await inicioDoConteudo(page);
+
+  await menu(page).getByRole('button', { name: 'Recolher barra lateral' }).click();
+  await longeDaBarra(page);
+  await expect.poll(() => largura(page)).toBeLessThan(100);
+  expect(await inicioDoConteudo(page)).toBeLessThan(antes);
+  // Os ícones continuam com o nome para os leitores de tela (RN91).
+  await expect(menu(page).getByRole('link', { name: 'Agenda', exact: true })).toHaveCount(1);
+  await expect(avisos(page)).toHaveCount(1);
+
+  await page.reload();
+  await longeDaBarra(page);
+  await expect(page.getByRole('combobox', { name: /Buscar/ })).toBeVisible();
+  await expect.poll(() => largura(page)).toBeLessThan(100);
+});
+
+test('C185: com o mouse em cima, a barra recolhida aparece inteira por cima do conteúdo', async ({ page }) => {
+  await entrarNoPainel(page);
+  await menu(page).getByRole('button', { name: 'Recolher barra lateral' }).click();
+  await longeDaBarra(page);
+  await expect.poll(() => largura(page)).toBeLessThan(100);
+  const conteudo = await inicioDoConteudo(page);
+
+  await page.mouse.move(30, 300);
+  await expect.poll(() => largura(page)).toBeGreaterThan(200);
+  expect(await inicioDoConteudo(page)).toBe(conteudo);
+  await expect(menu(page).getByText('Configurações', { exact: true })).toBeVisible();
+
+  await longeDaBarra(page);
+  await expect.poll(() => largura(page)).toBeLessThan(100);
+});
+
+test('C186: tocar num ícone abre a tela com a barra inteira, e a seta fixa a barra aberta', async ({ page }) => {
+  await entrarNoPainel(page);
+  await menu(page).getByRole('button', { name: 'Recolher barra lateral' }).click();
+  await longeDaBarra(page);
+  await expect.poll(() => largura(page)).toBeLessThan(100);
+
+  await menu(page).getByRole('link', { name: 'Agenda', exact: true }).click();
+  await expect(page).toHaveURL(/#agenda$/);
+  await expect(menu(page).getByRole('link', { name: 'Datas especiais' })).toBeVisible();
+  await menu(page).getByRole('button', { name: 'Fixar barra lateral aberta' }).click();
+
+  await longeDaBarra(page);
+  await page.waitForTimeout(300);
+  expect(await largura(page)).toBeGreaterThan(200);
+  await page.reload();
+  await longeDaBarra(page);
+  await expect(page.getByRole('combobox', { name: /Buscar/ })).toBeVisible();
+  expect(await largura(page)).toBeGreaterThan(200);
+  await expect(menu(page).getByRole('button', { name: 'Recolher barra lateral' })).toBeVisible();
 });

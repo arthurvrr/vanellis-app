@@ -1,5 +1,5 @@
 // Aparência do painel (RF77, RF78, RN87–RN89; C172–C178): tema neutro, separado da marca, com
-// modo claro, escuro ou automático guardado em cada aparelho.
+// interruptor de modo escuro; sem escolha, o painel segue o aparelho. A escolha fica em cada aparelho.
 import { expect, test, type Page } from '@playwright/test';
 import { razaoDeContraste } from '../shared/src/temaPainel';
 import { entrarNoPainel } from './ajuda';
@@ -8,8 +8,10 @@ const modo = (page: Page) => page.evaluate(() => document.documentElement.datase
 const token = (page: Page, nome: string) =>
   page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), nome);
 
-async function escolherModo(page: Page, nome: 'Claro' | 'Escuro' | 'Automático') {
-  await page.getByRole('radiogroup', { name: 'Aparência' }).getByRole('radio', { name: nome }).check();
+const interruptor = (page: Page) => page.getByRole('switch', { name: 'Modo escuro' });
+
+async function modoEscuro(page: Page, ligado: boolean) {
+  await interruptor(page).setChecked(ligado);
 }
 
 test('C172: na primeira visita o login e o painel seguem o aparelho, sem piscar o modo claro', async ({ page }) => {
@@ -25,36 +27,42 @@ test('C172: na primeira visita o login e o painel seguem o aparelho, sem piscar 
   expect(await modo(page)).toBe('escuro');
 });
 
-test('C173: o modo claro escolhido continua ao recarregar e no login, mesmo com o aparelho escuro', async ({
-  page,
-}) => {
+test('C173: desligar o modo escuro vale ao recarregar e no login, mesmo com o aparelho escuro', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await entrarNoPainel(page);
   expect(await modo(page)).toBe('escuro');
+  await expect(interruptor(page)).toBeChecked();
 
-  await escolherModo(page, 'Claro');
+  await modoEscuro(page, false);
   expect(await modo(page)).toBe('claro');
   await page.reload();
   expect(await modo(page)).toBe('claro');
-  await expect(page.getByRole('radio', { name: 'Claro' })).toBeChecked();
+  await expect(interruptor(page)).not.toBeChecked();
 
   await page.getByRole('button', { name: 'Sair' }).click();
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
   expect(await modo(page)).toBe('claro');
 });
 
-test('C174: de volta ao automático, o painel acompanha o aparelho sem recarregar', async ({ page }) => {
+test('C174: sem escolha, o painel acompanha o aparelho; depois de usar o interruptor, vale a escolha', async ({
+  page,
+}) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await entrarNoPainel(page);
-  await escolherModo(page, 'Claro');
-  expect(await modo(page)).toBe('claro');
-
-  await escolherModo(page, 'Automático');
   expect(await modo(page)).toBe('escuro');
+
   await page.emulateMedia({ colorScheme: 'light' });
   await expect.poll(() => modo(page)).toBe('claro');
+  await expect(interruptor(page)).not.toBeChecked();
+
+  await modoEscuro(page, true);
+  expect(await modo(page)).toBe('escuro');
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(() => modo(page)).toBe('escuro');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForTimeout(200);
+  expect(await modo(page)).toBe('escuro');
+  await expect(interruptor(page)).toBeChecked();
 });
 
 test('C175: cada aparelho guarda a sua escolha', async ({ browser }) => {
@@ -63,13 +71,13 @@ test('C175: cada aparelho guarda a sua escolha', async ({ browser }) => {
   try {
     const p1 = await computador.newPage();
     await entrarNoPainel(p1);
-    await escolherModo(p1, 'Escuro');
+    await modoEscuro(p1, true);
     expect(await modo(p1)).toBe('escuro');
 
     const p2 = await celular.newPage();
     await entrarNoPainel(p2);
     expect(await modo(p2)).toBe('claro');
-    await expect(p2.getByRole('radio', { name: 'Automático' })).toBeChecked();
+    await expect(interruptor(p2)).not.toBeChecked();
 
     await p1.reload();
     expect(await modo(p1)).toBe('escuro');
@@ -135,8 +143,8 @@ test('C178: textos, ícones e bordas do painel têm contraste mínimo nos dois m
     ['--p-borda-forte', '--p-superficie', 3],
     ['--p-borda-forte', '--p-fundo', 3],
   ];
-  for (const nome of ['Claro', 'Escuro'] as const) {
-    await escolherModo(page, nome);
+  for (const [nome, ligado] of [['Claro', false], ['Escuro', true]] as const) {
+    await modoEscuro(page, ligado);
     for (const [frente, fundo, minimo] of pares) {
       const razao = razaoDeContraste(await token(page, frente), await token(page, fundo));
       expect(razao, `${nome}: ${frente} sobre ${fundo}`).toBeGreaterThanOrEqual(minimo);
