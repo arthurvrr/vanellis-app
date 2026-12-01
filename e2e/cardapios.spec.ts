@@ -3,7 +3,7 @@
 // (regular) e na Ceia E2E (especial, retirada daqui a 10 dias); o Chester E2E só na Ceia E2E; o
 // Panetone E2E só nas duas ceias (a Ceia 2 E2E retira daqui a 12 dias).
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { adicionar, capturarWhatsApp, diaBrasilia, entrarNoPainel } from './ajuda';
+import { adicionar, capturarWhatsApp, diaBrasilia, diasLivresNoCalendario, entrarNoPainel } from './ajuda';
 
 interface Montagem {
   salgados: number;
@@ -59,8 +59,6 @@ async function desmontar(page: Page, m: Montagem) {
   for (const id of [m.ceia, m.ceia2]) await api.delete(`/api/painel/catalogo/categorias/${id}`, { data: {} });
 }
 
-const diasDisponiveis = (page: Page) => page.getByRole('grid', { name: 'Dia da retirada' }).getByRole('button', { disabled: false });
-
 test.beforeEach(async ({ page }) => {
   await capturarWhatsApp(page);
 });
@@ -87,13 +85,13 @@ test('C129: a Quiche, também num cardápio regular, segue a retirada normal; co
   try {
     await adicionar(page, 'ceia-e2e', 'Quiche E2E');
     await page.goto('/#dados');
-    await expect(diasDisponiveis(page).first()).toBeVisible();
-    expect(await diasDisponiveis(page).count()).toBeGreaterThan(1);
+    expect((await diasLivresNoCalendario(page)).length).toBeGreaterThan(1);
 
     await adicionar(page, 'ceia-e2e', 'Chester E2E');
     await page.goto('/#dados');
-    await expect(diasDisponiveis(page)).toHaveCount(1);
-    await expect(diasDisponiveis(page)).toHaveAccessibleName(new RegExp(`, ${Number(CEIA.slice(8))} de `));
+    const soACeia = await diasLivresNoCalendario(page);
+    expect(soACeia).toHaveLength(1);
+    expect(soACeia[0]).toMatch(new RegExp(`, ${Number(CEIA.slice(8))} de `));
   } finally {
     await desmontar(page, m);
   }
@@ -104,7 +102,8 @@ test('C130: o Panetone, só em cardápios especiais, pode ser retirado na data d
   try {
     await adicionar(page, 'ceia-e2e', 'Panetone E2E');
     await page.goto('/#dados');
-    await expect(diasDisponiveis(page)).toHaveCount(2);
+    // As duas ceias podem cair em meses diferentes (hoje + 10 e + 12 dias).
+    expect(await diasLivresNoCalendario(page)).toHaveLength(2);
   } finally {
     await desmontar(page, m);
   }

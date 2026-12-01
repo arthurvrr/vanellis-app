@@ -44,6 +44,26 @@ export async function adicionar(page: Page, categoria: string, produto: string, 
   await expect(page.getByText(`${produto} adicionado ao carrinho`)).toBeVisible();
 }
 
+/**
+ * Na tela de retirada: o nome de cada dia livre, em todos os meses do calendário. O calendário
+ * mostra um mês por vez, aberto no mês do primeiro dia livre; contar só a página aberta faz o
+ * teste depender da data em que roda (no fim do mês, os outros dias ficam na página seguinte).
+ */
+export async function diasLivresNoCalendario(page: Page): Promise<string[]> {
+  const livres = page.getByRole('grid', { name: 'Dia da retirada' }).getByRole('button', { disabled: false });
+  await expect(livres.first()).toBeVisible();
+  const titulo = page.locator('.calendar__title');
+  const proximo = page.getByRole('button', { name: 'Próximo mês' });
+  const nomes: string[] = [];
+  for (;;) {
+    nomes.push(...(await livres.evaluateAll((botoes) => botoes.map((b) => b.getAttribute('aria-label') ?? ''))));
+    if (await proximo.isDisabled()) return nomes;
+    const mes = await titulo.textContent();
+    await proximo.click();
+    await expect(titulo).not.toHaveText(mes ?? '');
+  }
+}
+
 /** Na tela de retirada: o primeiro dia disponível e, se houver escolha, o primeiro horário. */
 export async function escolherPrimeiroDia(page: Page) {
   const dias = page.getByRole('grid', { name: 'Dia da retirada' }).getByRole('button', { disabled: false });
