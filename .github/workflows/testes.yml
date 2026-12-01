@@ -4,7 +4,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # `proxima`: a próxima versão, testada a cada push mas sem deploy (deploy.yml só publica a main).
+    branches: [main, proxima]
   pull_request:
   workflow_dispatch:
 
