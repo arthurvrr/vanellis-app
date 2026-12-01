@@ -1010,6 +1010,113 @@
   }
 }
 
+/* Seta de recolher e botão Sair com ícone. */
+.sidebar__recolher {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--p-texto-2);
+  cursor: pointer;
+}
+.sidebar__recolher:hover {
+  background: var(--p-superficie-2);
+  color: var(--p-texto);
+}
+.sidebar__sair {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+/* Barra recolhida no computador (RF80, RN91): só os ícones; passar o mouse ou interagir mostra a
+   barra completa por cima do conteúdo, sem empurrá-lo. No celular vale o menu (RF79). */
+@media (min-width: 901px) {
+  .painel--recolhida {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .painel--recolhida .sidebar {
+    width: 4.5rem;
+    z-index: 30;
+    transition: width 0.15s ease;
+  }
+  .painel--recolhida .sidebar--espiada {
+    width: 16rem;
+    box-shadow: var(--p-sombra-3);
+  }
+  /* Os nomes saem da vista, mas continuam lidos pelos leitores de tela (RN91). */
+  .sidebar--rail .sidebar__nome,
+  .sidebar--rail .sidebar__marca h1,
+  .sidebar--rail .sidebar__usuario,
+  .sidebar--rail .sidebar__papel,
+  .sidebar--rail .sidebar__sair-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Os títulos dos grupos continuam ocupando o lugar, só invisíveis: nada pula ao abrir. */
+  .sidebar--rail .sidebar__titulo {
+    opacity: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .sidebar--rail .sidebar__marca {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .sidebar--rail .sidebar__marca > svg {
+    display: none;
+  }
+  .sidebar--rail .sidebar__recolher {
+    margin: 0;
+  }
+  /* Os ícones ficam no mesmo lugar recolhida ou aberta: abrir só revela os nomes à direita. */
+  .sidebar--rail .sidebar__link {
+    position: relative;
+  }
+  .sidebar--rail .sidebar__contador {
+    position: absolute;
+    top: 0.2rem;
+    left: 1.75rem;
+    min-width: 1.15rem;
+    padding: 0 0.25rem;
+    font-size: 0.68rem;
+    line-height: 1.15rem;
+  }
+  .sidebar--rail .sidebar__sub,
+  .sidebar--rail .aparencia {
+    display: none;
+  }
+  .sidebar--rail .sidebar__sessao {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    padding: 0;
+  }
+  .sidebar--rail .sidebar__sair {
+    grid-row: auto;
+    grid-column: auto;
+    width: 2.75rem;
+    padding: 0;
+  }
+}
+@media (max-width: 900px) {
+  .sidebar__recolher {
+    display: none;
+  }
+}
+
 /* ---------- Preços (etapa 4: RF31, C62–C66) ---------- */
 .precos {
   max-width: 52rem;
