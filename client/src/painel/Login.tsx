@@ -25,8 +25,8 @@ export function Login({ onLogin }: { onLogin: (s: Sessao) => void }) {
   return (
     <main className="login">
       <form className="login__box" onSubmit={submit}>
-        <h1>VANELLIS</h1>
-        <p className="login__sub">Painel da padaria</p>
+        <h1>Painel</h1>
+        <p className="login__sub">Entre com seu usuário e senha</p>
         <div className="field">
           <label htmlFor="usuario">Usuário</label>
           <input

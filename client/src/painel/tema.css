@@ -1,0 +1,284 @@
+/* Tema neutro do painel e do login (RF77, RN87, RN89). Igual para qualquer empresa: nenhuma cor
+   ou fonte da marca entra aqui, e o painel não carrega o CSS do site (styles/global.css).
+   O modo (claro ou escuro) vem do atributo data-modo do <html>, decidido antes de a tela
+   aparecer (index.html do painel e tema.ts, RN88). Os pares de cor usados juntos têm contraste
+   mínimo AA, conferido no teste de ponta a ponta C178. */
+
+:root {
+  color-scheme: light;
+  --p-fonte: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --p-fundo: #f2f2f7;
+  --p-superficie: #ffffff;
+  --p-superficie-2: #f2f2f2;
+  --p-selecao: #e5e5ea;
+  --p-texto: #1c1c1e;
+  --p-texto-2: #545458;
+  --p-borda: #d8d8dc;
+  --p-borda-forte: #8a8a8e;
+
+  --p-destaque: #1c1c1e;
+  --p-destaque-hover: #3a3a3c;
+  --p-sobre-destaque: #ffffff;
+
+  --p-perigo: #b3261e;
+  --p-perigo-forte: #b3261e;
+  --p-sobre-perigo: #ffffff;
+  --p-perigo-fundo: #fdecea;
+  --p-perigo-borda: #f0b4ae;
+  --p-sucesso: #1b6e3a;
+  --p-sucesso-forte: #1b6e3a;
+  --p-sobre-sucesso: #ffffff;
+  --p-sucesso-fundo: #e6f4ea;
+  --p-sucesso-borda: #9fd3b0;
+  --p-alerta: #7a5200;
+  --p-alerta-fundo: #fff4d6;
+  --p-alerta-borda: #e3c26f;
+  --p-info: #1f5fa8;
+  --p-info-fundo: #e8f1fb;
+
+  --p-foco: #0a64d6;
+  --p-anel-foco: 0 0 0 3px rgba(10, 100, 214, 0.35);
+  --p-sombra-1: 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 4px rgba(0, 0, 0, 0.04);
+  --p-sombra-2: 0 2px 6px rgba(0, 0, 0, 0.06), 0 6px 16px rgba(0, 0, 0, 0.06);
+  --p-sombra-3: 0 8px 24px rgba(0, 0, 0, 0.14);
+  --p-scrim: rgba(0, 0, 0, 0.4);
+}
+
+:root[data-modo='escuro'] {
+  color-scheme: dark;
+
+  --p-fundo: #111113;
+  --p-superficie: #1c1c1e;
+  --p-superficie-2: #2c2c2e;
+  --p-selecao: #3a3a3c;
+  --p-texto: #f2f2f7;
+  --p-texto-2: #aeaeb2;
+  --p-borda: #38383a;
+  --p-borda-forte: #8e8e93;
+
+  --p-destaque: #f2f2f7;
+  --p-destaque-hover: #d1d1d6;
+  --p-sobre-destaque: #1c1c1e;
+
+  --p-perigo: #ff8a80;
+  --p-perigo-forte: #c5221f;
+  --p-sobre-perigo: #ffffff;
+  --p-perigo-fundo: #3b1a18;
+  --p-perigo-borda: #7a2e28;
+  --p-sucesso: #7ed69a;
+  --p-sucesso-forte: #1b6e3a;
+  --p-sobre-sucesso: #ffffff;
+  --p-sucesso-fundo: #123020;
+  --p-sucesso-borda: #2e6b45;
+  --p-alerta: #f2c46d;
+  --p-alerta-fundo: #33280f;
+  --p-alerta-borda: #6b5520;
+  --p-info: #8ab4f8;
+  --p-info-fundo: #15263b;
+
+  --p-foco: #4c9bff;
+  --p-anel-foco: 0 0 0 3px rgba(76, 155, 255, 0.45);
+  --p-sombra-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --p-sombra-2: 0 2px 8px rgba(0, 0, 0, 0.45);
+  --p-sombra-3: 0 8px 24px rgba(0, 0, 0, 0.6);
+  --p-scrim: rgba(0, 0, 0, 0.6);
+}
+
+:root {
+  font-family: var(--p-fonte);
+  color: var(--p-texto);
+  background: var(--p-fundo);
+}
+
+body {
+  margin: 0;
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Peças que o painel usava do CSS do site, agora com as cores do tema neutro. */
+.status {
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.header {
+  background: var(--p-superficie);
+  border-bottom: 1px solid var(--p-borda);
+  padding: 0.5rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.header h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.header__logo {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--p-texto);
+}
+.header__cart {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--p-borda-forte);
+  background: var(--p-superficie);
+  color: var(--p-texto);
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.link {
+  border: 0;
+  background: none;
+  padding: 0.25rem 0;
+  font: inherit;
+  color: var(--p-texto);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+}
+.field label {
+  font-size: 0.85rem;
+  font-weight: bold;
+}
+.field input,
+.field textarea {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--p-borda-forte);
+  border-radius: 10px;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+  min-height: 2.75rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.field input:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--p-foco);
+  box-shadow: var(--p-anel-foco);
+}
+.field input[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
+  border-color: var(--p-perigo);
+}
+.field__help,
+.field__error {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.field__error {
+  color: var(--p-perigo);
+}
+
+.add,
+.primary {
+  border: 0;
+  border-radius: 999px;
+  background: var(--p-destaque);
+  color: var(--p-sobre-destaque);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+.add {
+  flex: 1;
+  min-height: 2.5rem;
+}
+.primary {
+  display: block;
+  width: 100%;
+  margin-top: 1rem;
+  min-height: 3rem;
+  font-size: 1.05rem;
+}
+.add:not(:disabled):hover,
+.primary:not(:disabled):hover {
+  background: var(--p-destaque-hover);
+}
+.add:not(:disabled):active,
+.primary:not(:disabled):active {
+  transform: translateY(1px);
+}
+.add:disabled,
+.primary:disabled {
+  background: var(--p-selecao);
+  color: var(--p-texto-2);
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--p-foco);
+  outline-offset: 2px;
+}
+
+/* Escolha do modo (RF78): controle segmentado no fim do menu. */
+.aparencia {
+  margin: 1rem 0.75rem 0.5rem;
+  border: 0;
+  padding: 0;
+}
+.aparencia__titulo {
+  margin: 0 0 0.4rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--p-texto-2);
+}
+.aparencia__opcoes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--p-selecao);
+}
+.aparencia__opcao {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--p-texto);
+  cursor: pointer;
+}
+.aparencia__opcao input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.aparencia__opcao:has(input:checked) {
+  background: var(--p-superficie);
+  box-shadow: var(--p-sombra-1);
+  font-weight: 600;
+}
+.aparencia__opcao:has(input:focus-visible) {
+  outline: 2px solid var(--p-foco);
+  outline-offset: 1px;
+}

@@ -2,6 +2,7 @@ import type { AvisosDTO } from '@vanellis/shared';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, type Sessao } from './api';
 import { Agenda } from './Agenda';
+import { Aparencia } from './Aparencia';
 import { Avisos } from './Avisos';
 import { BuscaPainel } from './BuscaPainel';
 import { Configuracoes } from './Configuracoes';
@@ -239,7 +240,7 @@ export function PainelApp() {
             />
           </svg>
         </button>
-        <h1 className="header__logo">VANELLIS</h1>
+        <h1 className="header__logo">Painel</h1>
         <BuscaPainel admin={admin} />
         <Sino dados={avisos} />
         <div className="painel__user">
@@ -285,6 +286,7 @@ export function PainelApp() {
               );
             })}
           </ul>
+          <Aparencia />
         </nav>
 
         <div className="painel__main">

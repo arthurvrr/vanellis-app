@@ -4,7 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
-    <title>Painel Vanellis</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Painel</title>
+    <script>
+      // Modo do painel (RN88) decidido antes de a tela aparecer, para não piscar o modo errado.
+      // Espelha lerModoPainel e modoEfetivo de shared/src/temaPainel.ts (chave CHAVE_MODO_PAINEL).
+      (function () {
+        var modo = null;
+        try {
+          modo = localStorage.getItem('painel:modo');
+        } catch (e) {}
+        var escuro =
+          modo === 'escuro' ||
+          (modo !== 'claro' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.modo = escuro ? 'escuro' : 'claro';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
