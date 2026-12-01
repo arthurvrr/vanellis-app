@@ -63,3 +63,29 @@ test('C188: o interruptor faz o mesmo que a caixa fazia', async ({ page }) => {
   // De volta como estava, o Beijinho entra no carrinho.
   await adicionar(page, 'doces', 'Beijinho');
 });
+
+test('C189: no Início, pausar pedidos e ocultar preços são interruptores que valem na hora', async ({ page }) => {
+  await entrarNoPainel(page, '#inicio');
+  const status = async () => (await page.request.get('/api/painel/status')).json();
+  const pausar = conteudo(page).getByRole('switch', { name: 'Pausar pedidos' });
+  const ocultar = conteudo(page).getByRole('switch', { name: 'Ocultar preços' });
+  try {
+    await expect(pausar).not.toBeChecked();
+    await expect(ocultar).not.toBeChecked();
+    await expect(conteudo(page).getByText(/Pausado, o cliente vê o cardápio/)).toBeVisible();
+    await expect(conteudo(page).getByText(/Ocultos, o site não mostra nenhum valor/)).toBeVisible();
+
+    await pausar.check();
+    await expect.poll(async () => (await status()).ordersPaused).toBe(true);
+    await ocultar.check();
+    await expect.poll(async () => (await status()).pricesHidden).toBe(true);
+    await expect(pausar).toBeChecked();
+
+    await pausar.uncheck();
+    await ocultar.uncheck();
+    await expect.poll(async () => await status()).toMatchObject({ ordersPaused: false, pricesHidden: false });
+    await expect(conteudo(page).getByRole('button', { name: /Pausar pedidos|Ocultar preços/ })).toHaveCount(0);
+  } finally {
+    await page.request.put('/api/painel/status', { data: { ordersPaused: false, pricesHidden: false } });
+  }
+});
