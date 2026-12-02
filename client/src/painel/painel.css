@@ -245,6 +245,20 @@
   margin-top: 0.2rem;
   color: var(--p-alerta);
 }
+/* Grupos "Toda semana" e "Num dia" dos horários sem retirada (RF84). */
+.agenda__grupo {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--p-texto-2);
+}
+.agenda__grupo + .agenda__list {
+  margin-top: 0.4rem;
+}
+.agenda__form > .segmentado {
+  margin-bottom: 0.75rem;
+}
 .agenda__empty {
   margin: 0.75rem 0 0;
   font-size: 0.9rem;

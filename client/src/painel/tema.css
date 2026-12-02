@@ -12,6 +12,7 @@
   --p-superficie: #ffffff;
   --p-superficie-2: #f2f2f2;
   --p-selecao: #e5e5ea;
+  --p-segmento: #ffffff;
   --p-texto: #1c1c1e;
   --p-texto-2: #545458;
   --p-borda: #d8d8dc;
@@ -52,6 +53,7 @@
   --p-superficie: #1c1c1e;
   --p-superficie-2: #2c2c2e;
   --p-selecao: #3a3a3c;
+  --p-segmento: #636366;
   --p-texto: #f2f2f7;
   --p-texto-2: #aeaeb2;
   --p-borda: #38383a;
@@ -253,4 +255,49 @@ body {
   .interruptor::after {
     transition: none;
   }
+}
+
+/* Controle segmentado (referência de componentes do painel): escolha curta entre 2 a 4 opções.
+   Botões com aria-pressed; o escolhido vira uma pílula clara sobre o trilho cinza. */
+.segmentado {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--p-selecao);
+}
+.segmentado button {
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--p-texto);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.segmentado button[aria-pressed='true'] {
+  background: var(--p-segmento);
+  box-shadow: var(--p-sombra-1);
+  font-weight: 600;
+}
+
+/* Remover uma linha de lista (RF84): círculo vermelho com traço, alvo de toque de 44px. */
+.remover {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.5rem -0.5rem -0.5rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--p-perigo);
+  cursor: pointer;
+}
+.remover:hover {
+  background: var(--p-perigo-fundo);
 }
