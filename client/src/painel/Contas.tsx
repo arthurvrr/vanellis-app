@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api } from './api';
+import { Voltar } from './ListaAgrupada';
 
 const MIN = 8;
 
@@ -32,6 +33,7 @@ export function Contas({ onAuthError }: { onAuthError: (e: unknown) => boolean }
 
   return (
     <section className="painel__page" aria-labelledby="contas-title">
+      <Voltar href="#configuracoes" para="Configurações" />
       <h2 id="contas-title">Contas</h2>
       <form className="card-form" onSubmit={submit}>
         <h3>Senha do operador</h3>

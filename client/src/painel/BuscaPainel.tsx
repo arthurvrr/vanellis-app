@@ -76,7 +76,7 @@ const TELAS: Entrada[] = [
   {
     title: 'Contatos e localização',
     section: 'Configurações',
-    href: '#configuracoes',
+    href: '#configuracoes/contatos',
     keywords: 'whatsapp instagram telefone endereço mapa maps',
   },
   {
