@@ -301,3 +301,22 @@ body {
 .remover:hover {
   background: var(--p-perigo-fundo);
 }
+
+/* Incluir numa lista (RF86): círculo verde com mais e o texto ao lado, alvo de toque de 44px. */
+.adicionar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--p-sucesso);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.adicionar:hover {
+  background: var(--p-sucesso-fundo);
+}

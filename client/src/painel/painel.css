@@ -160,30 +160,31 @@
   gap: 0.35rem;
   margin: 0.75rem 0 0;
 }
+/* Um dia por linha (RF86): o nome à esquerda e os períodos um embaixo do outro. */
 .week__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  align-items: start;
   gap: 0.5rem;
-  padding: 0.4rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 10px;
   background: var(--p-superficie-2);
 }
-.week__row--off {
-  opacity: 0.7;
-}
 .week__day {
+  min-height: 2.75rem;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-width: 8rem;
   font-weight: bold;
+}
+.week__periods {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
 }
 .week__times {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 .week__times input,
 .agenda select,
@@ -196,29 +197,20 @@
   background: var(--p-superficie);
   min-height: 2.5rem;
 }
-.week__periods {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem 0.75rem;
-}
-.week__e {
-  color: var(--p-texto-2);
-}
-.week__remove {
-  width: 1.9rem;
-  height: 1.9rem;
-  font-size: 1.1rem;
-  line-height: 1;
-}
-.week__add {
-  font-size: 0.85rem;
-  white-space: nowrap;
+@media (max-width: 560px) {
+  .week__row {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+  .week__day {
+    min-height: 0;
+  }
 }
 .week__closed {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
   color: var(--p-texto-2);
-  font-size: 0.9rem;
 }
 .agenda__list {
   list-style: none;
@@ -269,22 +261,44 @@
   padding-top: 0.75rem;
   border-top: 1px dashed var(--p-borda);
 }
+/* Formulários da Agenda (RF85): campos lado a lado, todos com a mesma altura; o botão fica
+   numa linha própria, embaixo, à esquerda. */
 .agenda__inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  align-items: end;
   gap: 0.75rem;
 }
 .agenda__inline .field {
   margin-top: 0;
 }
+.agenda__block > .field__help + .agenda__inline {
+  margin-top: 0.75rem;
+}
+.agenda__inline .field input:not([type='checkbox']),
+.agenda__inline .field select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 2.75rem;
+  min-height: 0;
+  padding-block: 0;
+}
 .agenda__grow {
-  flex: 1 1 12rem;
+  grid-column: span 2;
+}
+.agenda__inline > button:first-of-type {
+  grid-column-start: 1;
 }
 .agenda__btn {
-  flex: 0 0 auto;
+  justify-self: start;
   padding: 0 1.25rem;
-  min-height: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+}
+@media (max-width: 560px) {
+  .agenda__grow {
+    grid-column: 1 / -1;
+  }
 }
 .agenda__actions {
   display: flex;
@@ -1619,7 +1633,7 @@
 
 /* Modo de horário da data especial (RF56): ocupa a linha inteira do formulário. */
 .especial__modo {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 /* Editar e Remover lado a lado num item da Agenda (RF63). */
