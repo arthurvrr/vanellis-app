@@ -97,12 +97,12 @@ function telaDoEndereco(): Tela {
 }
 
 /**
- * Na Agenda e em Configurações, os itens da barra lateral ('#agenda/especiais') só rolam a mesma
- * tela até a seção: nada se perde, então não há o que perguntar.
+ * Em Configurações, ir de uma seção a outra não pergunta nada. Na Agenda, cada seção tem tela
+ * própria e guarda o que foi digitado (RF88): ir a outra seção pergunta, como trocar de tela.
  */
 function mesmaTelaComSecoes(de: string, para: string): boolean {
   const base = (h: string) => h.slice(1).split('/')[0];
-  return base(de) === base(para) && (base(para) === 'agenda' || base(para) === 'configuracoes');
+  return base(de) === base(para) && base(para) === 'configuracoes';
 }
 
 /** Grupos da barra lateral, cada um com título (RF79). */

@@ -20,7 +20,7 @@ async function limpar(page: Page) {
 test.afterEach(async ({ page }) => limpar(page));
 
 test('C191: horários sem retirada de toda semana e de um dia ficam num bloco só', async ({ page }) => {
-  await entrarNoPainel(page, '#agenda');
+  await entrarNoPainel(page, '#agenda/sem-retirada');
   const bloco = page.getByRole('region', { name: 'Horários sem retirada' });
   await expect(bloco).toBeVisible();
   const quando = bloco.getByRole('group', { name: 'Quando vale' });
@@ -87,14 +87,15 @@ async function alinhado(form: Locator, botao: string) {
 }
 
 test('C192: os formulários da Agenda têm campos na mesma altura e o botão embaixo, à esquerda', async ({ page }) => {
-  await entrarNoPainel(page, '#agenda');
+  await entrarNoPainel(page, '#agenda/regras');
   const regras = page.getByRole('region', { name: 'Antecedência e prazo' });
-  // A explicação vem logo depois do título, antes dos campos.
-  await expect(regras.locator('h3 + p')).toHaveText(
+  // A explicação vem antes dos campos.
+  await expect(regras.locator('.field__help').first()).toHaveText(
     'A antecedência própria de um produto vale no lugar desta, para mais (ex: bolos de 48h) ou para menos (ex: salgados de 2h).',
   );
   await alinhado(regras.locator('form'), 'Salvar');
 
+  await page.goto('/painel/#agenda/sem-retirada');
   const sem = page.getByRole('region', { name: 'Horários sem retirada' });
   await alinhado(sem.locator('form'), 'Criar');
   await sem.getByLabel('Regra').selectOption({ label: 'Sem retirada das' });
@@ -104,12 +105,12 @@ test('C192: os formulários da Agenda têm campos na mesma altura e o botão emb
 });
 
 test('C193: o dia fica aberto pelos horários, sem interruptor', async ({ page }) => {
-  await entrarNoPainel(page, '#agenda');
+  await entrarNoPainel(page, '#agenda/horario');
   const horario = page.getByRole('region', { name: 'Horário em vigor' });
   const segunda = horario.getByRole('group', { name: 'Segunda' });
   await expect(horario.getByRole('switch')).toHaveCount(0);
   // A descrição diz que este é o horário comercial, base da retirada.
-  await expect(horario.locator('h3 + p')).toContainText('horário comercial');
+  await expect(horario.locator('.field__help').first()).toContainText('horário comercial');
 
   // Sem nenhum período, o dia está fechado.
   const remover = segunda.getByRole('button', { name: /^Remover o horário/ });
@@ -146,4 +147,74 @@ test('C193: o dia fica aberto pelos horários, sem interruptor', async ({ page }
     const b = await caixa(botao);
     expect(b.x + b.width).toBeLessThanOrEqual(cartao.x + cartao.width);
   }
+});
+
+test('C195: a Agenda é uma lista agrupada, e sair de uma seção com mudança pergunta antes', async ({ page }) => {
+  await entrarNoPainel(page, '#agenda');
+  const main = page.locator('.painel__main');
+  await expect(main.getByRole('heading', { name: 'Agenda de retirada', level: 2 })).toBeVisible();
+  const linhas: [string, string[]][] = [
+    ['Funcionamento', ['Horário em vigor', 'Próximas mudanças']],
+    ['Datas', ['Datas sem retirada', 'Datas especiais']],
+    ['Retirada', ['Horários sem retirada', 'Antecedência e prazo', 'Tele-entrega']],
+  ];
+  for (const [grupo, nomes] of linhas) {
+    const g = main.getByRole('group', { name: grupo });
+    for (const nome of nomes) await expect(g.getByRole('link', { name: new RegExp(`^${nome}`) })).toBeVisible();
+  }
+  await expect(main.getByRole('textbox')).toHaveCount(0);
+  await expect(main.getByRole('spinbutton')).toHaveCount(0);
+  await expect(main.getByRole('switch')).toHaveCount(0);
+
+  const antes = await (await page.request.get('/api/painel/agenda')).json();
+  const linhaRegras = main.getByRole('link', { name: /^Antecedência e prazo/ });
+  await expect(linhaRegras).toContainText(`${antes.config.minLeadHours}h`);
+  try {
+    await linhaRegras.click();
+    await expect(page).toHaveURL(/#agenda\/regras$/);
+    const campo = main.getByLabel('Antecedência mínima (horas)');
+    const nova = String(antes.config.minLeadHours === 7 ? 8 : 7);
+    await campo.fill(nova);
+
+    // Voltar com a mudança não salva pergunta; ficando, ela continua.
+    let pergunta = '';
+    page.once('dialog', (d) => {
+      pergunta = d.message();
+      void d.dismiss();
+    });
+    await main.getByRole('link', { name: 'Voltar para Agenda' }).click();
+    await expect.poll(() => pergunta).toContain('não foram salvas');
+    await expect(campo).toHaveValue(nova);
+
+    // Salva e volta: a linha mostra o valor novo, sem pergunta.
+    await main.getByRole('button', { name: 'Salvar' }).click();
+    await expect(main.getByText('Regras salvas.')).toBeVisible();
+    await main.getByRole('link', { name: 'Voltar para Agenda' }).click();
+    await expect(main.getByRole('link', { name: /^Antecedência e prazo/ })).toContainText(`${nova}h`);
+  } finally {
+    await page.request.put('/api/painel/agenda/regras', { data: antes.config });
+  }
+});
+
+test('C196: o novo período sugerido não se sobrepõe aos que existem', async ({ page }) => {
+  await entrarNoPainel(page, '#agenda/horario');
+  const quarta = page.getByRole('group', { name: 'Quarta' });
+  const remover = quarta.getByRole('button', { name: /^Remover o horário/ });
+  while (await remover.count()) await remover.first().click();
+  const adicionar = quarta.getByRole('button', { name: 'Adicionar horário na Quarta' });
+  // 7h às 12h e 14h às 21h.
+  await adicionar.click();
+  await adicionar.click();
+  await quarta.getByLabel('Quarta, período 1: abre').fill('07:00');
+  await quarta.getByLabel('Quarta, período 2: fecha').fill('21:00');
+
+  await adicionar.click();
+  await expect(quarta.getByLabel('Quarta, período 3: abre')).toHaveValue('22:00');
+  await expect(quarta.getByLabel('Quarta, período 3: fecha')).toHaveValue('23:00');
+  // Depois das 23h não cabe: o próximo vai para o intervalo livre, na ordem do dia.
+  await adicionar.click();
+  await expect(quarta.getByLabel('Quarta, período 2: abre')).toHaveValue('12:15');
+  await expect(quarta.getByLabel('Quarta, período 2: fecha')).toHaveValue('13:45');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(adicionar).toHaveCount(0);
 });

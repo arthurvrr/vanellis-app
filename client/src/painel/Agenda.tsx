@@ -6,12 +6,15 @@ import {
   formatPeriods,
   specialWindowProblem,
   weekHoursProblem,
+  weekSummary,
 } from '@vanellis/shared';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api, type AgendaPainel, type Horario } from './api';
+import { Grupo, Linha, Voltar } from './ListaAgrupada';
 import { avisarAoSair } from './saida';
 
-// Tela Agenda do painel (RF20, RF21, RF22, RF35; cenários C24–C35).
+// Tela Agenda do painel (RF20, RF21, RF22, RF35; cenários C24–C35). Uma lista agrupada leva à
+// tela de cada seção (RF88).
 // O site do cliente já segue todas estas regras; aqui o operador as mantém.
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -62,19 +65,32 @@ const fromSemana = (s: Semana): Horario[] =>
 /** Problema do horário digitado, na hora, pela mesma regra do servidor (C29, C68). */
 const problemaSemana = (s: Semana) => weekHoursProblem(fromSemana(s));
 
+const minutos = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
 /**
- * Ao incluir um intervalo, divide o último período em dois: 7h30–19h vira 7h30–12h e
- * 14h–19h. Se o último período não comporta o almoço, o novo começa 1h depois dele.
+ * O período que o botão verde inclui (RF86), sempre sem se sobrepor aos que existem: no dia
+ * fechado, 7h30–19h; um período que passa do almoço vira dois (7h30–12h e 14h–18h); senão,
+ * 1h depois do último, até 23h; e, sem espaço depois, no maior intervalo livre entre eles, com
+ * 15 minutos de folga de cada lado. Sem espaço nenhum, `null`: o botão some.
  */
-function comIntervalo(periodos: Periodo[]): Periodo[] {
-  const last = periodos.at(-1);
+function proximoPeriodo(periodos: Periodo[]): Periodo[] | null {
+  const ps = [...periodos].sort((a, b) => a.open.localeCompare(b.open));
+  const last = ps.at(-1);
   if (!last) return [{ open: '07:30', close: '19:00' }];
   if (last.open < '12:00' && last.close > '14:00')
-    return [...periodos.slice(0, -1), { open: last.open, close: '12:00' }, { open: '14:00', close: last.close }];
-  const [h, m] = last.close.split(':').map(Number);
-  const abre = `${String(Math.min(h! + 1, 22)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  const fecha = `${String(Math.min(h! + 3, 23)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  return [...periodos, { open: abre, close: fecha }];
+    return [...ps.slice(0, -1), { open: last.open, close: '12:00' }, { open: '14:00', close: last.close }];
+  const abre = minutos(last.close) + 60;
+  const fecha = Math.min(minutos(last.close) + 180, 23 * 60);
+  if (abre < fecha) return [...ps, { open: hhmm(abre), close: hhmm(fecha) }];
+  let melhor: { i: number; folga: number } | null = null;
+  for (let i = 1; i < ps.length; i++) {
+    const folga = minutos(ps[i]!.open) - minutos(ps[i - 1]!.close);
+    if (folga >= 60 && (!melhor || folga > melhor.folga)) melhor = { i, folga };
+  }
+  if (!melhor) return null;
+  const novo = { open: hhmm(minutos(ps[melhor.i - 1]!.close) + 15), close: hhmm(minutos(ps[melhor.i]!.open) - 15) };
+  return [...ps.slice(0, melhor.i), novo, ...ps.slice(melhor.i)];
 }
 
 /** "na Segunda", "no Sábado": o artigo do dia da semana. */
@@ -105,8 +121,9 @@ function EditorSemana({ value, onChange }: { value: Semana; onChange: (s: Semana
         const setPeriodo = (i: number, patch: Partial<Periodo>) =>
           set(periodos.map((p, j) => (j === i ? { ...p, ...patch } : p)));
         // O verde fica logo depois do último período, ou ao lado de "Fechado"; some no 4º período.
-        const adicionar = periodos.length < 4 && (
-          <Adicionar rotulo={`Adicionar horário ${noDia(wd)}`} onClick={() => set(comIntervalo(periodos))} />
+        const proximo = periodos.length < 4 ? proximoPeriodo(periodos) : null;
+        const adicionar = proximo && (
+          <Adicionar rotulo={`Adicionar horário ${noDia(wd)}`} onClick={() => set(proximo)} />
         );
         return (
           <div key={wd} className="week__row" role="group" aria-label={DIAS[wd]}>
@@ -161,12 +178,14 @@ function ProblemaSemana({ semana }: { semana: Semana }) {
 // ---------- blocos ----------
 
 function Bloco({ id, titulo, ajuda, children }: { id: string; titulo: string; ajuda?: string; children: ReactNode }) {
-  // O id permite chegar ao bloco pela barra lateral ('#agenda/especiais').
+  // Cada seção tem tela própria (RF88): o título é o da tela, e o conteúdo fica num cartão.
   return (
-    <section id={`agenda-${id}`} className="card-form agenda__block" aria-labelledby={`agenda-${id}-titulo`}>
-      <h3 id={`agenda-${id}-titulo`}>{titulo}</h3>
-      {ajuda && <p className="field__help">{ajuda}</p>}
-      {children}
+    <section id={`agenda-${id}`} className="agenda__secao" aria-labelledby={`agenda-${id}-titulo`}>
+      <h2 id={`agenda-${id}-titulo`}>{titulo}</h2>
+      <div className="card-form agenda__block">
+        {ajuda && <p className="field__help">{ajuda}</p>}
+        {children}
+      </div>
     </section>
   );
 }
@@ -1003,14 +1022,87 @@ function TeleEntrega({ agenda, muda, ocupado, marcar }: SecaoProps) {
 
 // ---------- tela ----------
 
+// ---------- lista da Agenda (RF88) ----------
+
+/** "24/12, 31/12", ou a quantidade quando são muitas. */
+function resumoDatas(datas: string[]): string {
+  if (!datas.length) return 'Nenhuma';
+  if (datas.length > 3) return `${datas.length} datas`;
+  return datas.map((d) => br(d).slice(0, 5)).join(', ');
+}
+
+const SECOES = {
+  horario: {
+    nome: 'Horário em vigor',
+    icone: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    Tela: HorarioEmVigor,
+    resumo: (a: AgendaPainel) => (a.current ? weekSummary(a.current.hours) || 'Fechado todos os dias' : 'Não cadastrado'),
+  },
+  mudancas: {
+    nome: 'Próximas mudanças',
+    icone: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v4M10 15h4',
+    Tela: ProximasMudancas,
+    resumo: (a: AgendaPainel) =>
+      a.upcoming.length
+        ? `a partir de ${br(a.upcoming[0]!.validFrom)}${a.upcoming.length > 1 ? ` e mais ${a.upcoming.length - 1}` : ''}`
+        : 'Nenhuma',
+  },
+  bloqueadas: {
+    nome: 'Datas sem retirada',
+    icone: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M10 13l4 4M14 13l-4 4',
+    Tela: DatasBloqueadas,
+    resumo: (a: AgendaPainel) => resumoDatas(a.blockedDates.map((d) => d.date)),
+  },
+  especiais: {
+    nome: 'Datas especiais',
+    icone: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z',
+    Tela: DatasEspeciais,
+    resumo: (a: AgendaPainel) => resumoDatas(a.specialDates.map((d) => d.date)),
+  },
+  'sem-retirada': {
+    nome: 'Horários sem retirada',
+    icone: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12',
+    Tela: HorariosSemRetirada,
+    resumo: (a: AgendaPainel) => {
+      const n = a.restrictions.length + a.closedPeriods.length;
+      return n ? `${n} ${n === 1 ? 'horário' : 'horários'}` : 'Nenhum';
+    },
+  },
+  regras: {
+    nome: 'Antecedência e prazo',
+    icone: 'M7 3h10M7 21h10M8 3v4l4 5 4-5V3M8 21v-4l4-5 4 5v4',
+    Tela: Regras,
+    resumo: (a: AgendaPainel) =>
+      `${a.config.minLeadHours}h · ${a.config.windowMonths} ${a.config.windowMonths === 1 ? 'mês' : 'meses'}`,
+  },
+  entrega: {
+    nome: 'Tele-entrega',
+    icone: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    Tela: TeleEntrega,
+    resumo: (a: AgendaPainel) =>
+      !a.delivery.enabled
+        ? 'Desligada'
+        : a.delivery.allDays
+          ? 'Todos os dias'
+          : `${a.delivery.dates.length} ${a.delivery.dates.length === 1 ? 'data' : 'datas'}`,
+  },
+};
+type SecaoAgenda = keyof typeof SECOES;
+
+function secaoDoEndereco(): SecaoAgenda | null {
+  const s = window.location.hash.match(/^#agenda\/([\w-]+)$/)?.[1];
+  return s !== undefined && s in SECOES ? (s as SecaoAgenda) : null;
+}
+
 export function Agenda({ onAuthError }: { onAuthError: (e: unknown) => boolean }) {
   const [agenda, setAgenda] = useState<AgendaPainel | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [pendentes, setPendentes] = useState<Record<string, boolean>>({});
+  const [secao, setSecao] = useState(secaoDoEndereco);
 
   const marcar = useCallback<Marcar>(
-    (secao, sujo) => setPendentes((p) => (Boolean(p[secao]) === sujo ? p : { ...p, [secao]: sujo })),
+    (parte, sujo) => setPendentes((p) => (Boolean(p[parte]) === sujo ? p : { ...p, [parte]: sujo })),
     [],
   );
 
@@ -1028,19 +1120,16 @@ export function Agenda({ onAuthError }: { onAuthError: (e: unknown) => boolean }
       .catch((e: unknown) => onAuthError(e) || setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }));
   }, [onAuthError]);
 
-  // Subseção pela barra lateral: '#agenda/especiais' rola até o bloco.
-  const carregada = agenda !== null;
+  // A barra lateral, a busca e as linhas da lista levam à tela da seção (RF88).
   useEffect(() => {
-    if (!carregada) return;
     const ir = () => {
-      const m = window.location.hash.match(/^#agenda\/([\w-]+)$/);
-      if (m) document.getElementById(`agenda-${m[1]}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      else if (window.location.hash === '#agenda') window.scrollTo({ top: 0, behavior: 'smooth' });
+      setSecao(secaoDoEndereco());
+      setMsg(null);
+      window.scrollTo({ top: 0 });
     };
-    ir();
     window.addEventListener('hashchange', ir);
     return () => window.removeEventListener('hashchange', ir);
-  }, [carregada]);
+  }, []);
 
   /** Envia uma mudança; em sucesso atualiza a tela e mostra `ok`. Devolve se deu certo. */
   const muda = useCallback<Muda>(
@@ -1063,22 +1152,40 @@ export function Agenda({ onAuthError }: { onAuthError: (e: unknown) => boolean }
 
   if (!agenda) return <p className="status">{msg?.text ?? 'Carregando…'}</p>;
 
-  const secao = { agenda, muda, ocupado, marcar };
+  const props = { agenda, muda, ocupado, marcar };
+  const aviso = msg && (
+    <p className={msg.ok ? 'form-ok agenda__msg' : 'field__error agenda__msg'} role={msg.ok ? 'status' : 'alert'}>
+      {msg.text}
+    </p>
+  );
+
+  if (secao) {
+    const Secao = SECOES[secao].Tela;
+    return (
+      <div className="painel__page agenda">
+        <Voltar href="#agenda" para="Agenda" />
+        {aviso}
+        <Secao {...props} />
+      </div>
+    );
+  }
+
+  const linha = (id: SecaoAgenda) => (
+    <Linha key={id} href={`#agenda/${id}`} icone={SECOES[id].icone} nome={SECOES[id].nome} valor={SECOES[id].resumo(agenda)} />
+  );
   return (
     <section className="painel__page agenda" aria-labelledby="agenda-title">
       <h2 id="agenda-title">Agenda de retirada</h2>
-      {msg && (
-        <p className={msg.ok ? 'form-ok agenda__msg' : 'field__error agenda__msg'} role={msg.ok ? 'status' : 'alert'}>
-          {msg.text}
-        </p>
-      )}
-      <HorarioEmVigor {...secao} />
-      <ProximasMudancas {...secao} />
-      <DatasBloqueadas {...secao} />
-      <DatasEspeciais {...secao} />
-      <HorariosSemRetirada {...secao} />
-      <Regras {...secao} />
-      <TeleEntrega {...secao} />
+      {aviso}
+      <Grupo id="funcionamento" titulo="Funcionamento">
+        {(['horario', 'mudancas'] as const).map(linha)}
+      </Grupo>
+      <Grupo id="datas" titulo="Datas">
+        {(['bloqueadas', 'especiais'] as const).map(linha)}
+      </Grupo>
+      <Grupo id="retirada" titulo="Retirada">
+        {(['sem-retirada', 'regras', 'entrega'] as const).map(linha)}
+      </Grupo>
     </section>
   );
 }
