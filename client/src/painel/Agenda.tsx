@@ -45,18 +45,19 @@ function descreveRestricao(r: AgendaPainel['restrictions'][number]) {
 
 // Um dia pode ter vários períodos, como o intervalo de almoço (C67).
 type Periodo = { open: string; close: string };
-type Semana = Record<number, { aberto: boolean; periodos: Periodo[] }>;
+// Um dia sem período está fechado (RF86): não há interruptor de dia aberto.
+type Semana = Record<number, Periodo[]>;
 
 function toSemana(hours: Horario[]): Semana {
   const s: Semana = {};
   for (let wd = 0; wd < 7; wd++) {
     const ps = dayPeriods(hours, wd).map(({ open, close }) => ({ open, close }));
-    s[wd] = ps.length ? { aberto: true, periodos: ps } : { aberto: false, periodos: [{ open: '07:30', close: '19:00' }] };
+    s[wd] = ps;
   }
   return s;
 }
 const fromSemana = (s: Semana): Horario[] =>
-  ORDEM.filter((wd) => s[wd]!.aberto).flatMap((wd) => s[wd]!.periodos.map((p) => ({ weekday: wd, ...p })));
+  ORDEM.flatMap((wd) => s[wd]!.map((p) => ({ weekday: wd, ...p })));
 
 /** Problema do horário digitado, na hora, pela mesma regra do servidor (C29, C68). */
 const problemaSemana = (s: Semana) => weekHoursProblem(fromSemana(s));
@@ -66,7 +67,8 @@ const problemaSemana = (s: Semana) => weekHoursProblem(fromSemana(s));
  * 14h–19h. Se o último período não comporta o almoço, o novo começa 1h depois dele.
  */
 function comIntervalo(periodos: Periodo[]): Periodo[] {
-  const last = periodos.at(-1)!;
+  const last = periodos.at(-1);
+  if (!last) return [{ open: '07:30', close: '19:00' }];
   if (last.open < '12:00' && last.close > '14:00')
     return [...periodos.slice(0, -1), { open: last.open, close: '12:00' }, { open: '14:00', close: last.close }];
   const [h, m] = last.close.split(':').map(Number);
@@ -75,64 +77,69 @@ function comIntervalo(periodos: Periodo[]): Periodo[] {
   return [...periodos, { open: abre, close: fecha }];
 }
 
+/** "na Segunda", "no Sábado": o artigo do dia da semana. */
+const noDia = (wd: number) => `${wd === 0 || wd === 6 ? 'no' : 'na'} ${DIAS[wd]}`;
+
+/** Botão de incluir (RF86): círculo verde com mais, junto do texto, como nas listas do iPhone. */
+function Adicionar({ texto, rotulo, onClick }: { texto: string; rotulo: string; onClick: () => void }) {
+  return (
+    <button type="button" className="adicionar" onClick={onClick} aria-label={rotulo}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" fill="currentColor" />
+        <path d="M12 7.5v9M7.5 12h9" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+      {texto}
+    </button>
+  );
+}
+
+/**
+ * Horário de cada dia (RF86): os períodos um embaixo do outro, cada um com o botão vermelho de
+ * remover, e o botão verde que inclui mais um. Sem período, o dia está fechado.
+ */
 function EditorSemana({ value, onChange }: { value: Semana; onChange: (s: Semana) => void }) {
   return (
     <div className="week" role="group" aria-label="Horário de cada dia">
       {ORDEM.map((wd) => {
-        const d = value[wd]!;
-        const set = (patch: Partial<typeof d>) => onChange({ ...value, [wd]: { ...d, ...patch } });
+        const periodos = value[wd]!;
+        const set = (ps: Periodo[]) => onChange({ ...value, [wd]: ps });
         const setPeriodo = (i: number, patch: Partial<Periodo>) =>
-          set({ periodos: d.periodos.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
+          set(periodos.map((p, j) => (j === i ? { ...p, ...patch } : p)));
         return (
-          <div key={wd} className={d.aberto ? 'week__row' : 'week__row week__row--off'}>
-            <label className="week__day">
-              <input type="checkbox" role="switch" className="interruptor" checked={d.aberto} onChange={(e) => set({ aberto: e.target.checked })} />
-              {DIAS[wd]}
-            </label>
-            {d.aberto ? (
-              <span className="week__periods">
-                {d.periodos.map((p, i) => (
-                  <span key={i} className="week__times">
-                    {i > 0 && <span className="week__e">e</span>}
-                    <input
-                      type="time"
-                      aria-label={`${DIAS[wd]}, período ${i + 1}: abre`}
-                      value={p.open}
-                      onChange={(e) => setPeriodo(i, { open: e.target.value })}
-                    />
-                    <span>às</span>
-                    <input
-                      type="time"
-                      aria-label={`${DIAS[wd]}, período ${i + 1}: fecha`}
-                      value={p.close}
-                      onChange={(e) => setPeriodo(i, { close: e.target.value })}
-                    />
-                    {d.periodos.length > 1 && (
-                      <button
-                        type="button"
-                        className="icon-btn week__remove"
-                        aria-label={`Remover o período ${i + 1} de ${DIAS[wd]}`}
-                        title="Remover período"
-                        onClick={() => set({ periodos: d.periodos.filter((_, j) => j !== i) })}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-                {d.periodos.length < 4 && (
-                  <button
-                    type="button"
-                    className="link week__add"
-                    onClick={() => set({ periodos: comIntervalo(d.periodos) })}
-                  >
-                    + intervalo
-                  </button>
-                )}
-              </span>
-            ) : (
-              <span className="week__closed">Fechado</span>
-            )}
+          <div key={wd} className="week__row" role="group" aria-label={DIAS[wd]}>
+            <span className="week__day">{DIAS[wd]}</span>
+            <div className="week__periods">
+              {periodos.length === 0 && <span className="week__closed">Fechado</span>}
+              {periodos.map((p, i) => (
+                <div key={i} className="week__times">
+                  <input
+                    type="time"
+                    aria-label={`${DIAS[wd]}, período ${i + 1}: abre`}
+                    value={p.open}
+                    onChange={(e) => setPeriodo(i, { open: e.target.value })}
+                  />
+                  <span>às</span>
+                  <input
+                    type="time"
+                    aria-label={`${DIAS[wd]}, período ${i + 1}: fecha`}
+                    value={p.close}
+                    onChange={(e) => setPeriodo(i, { close: e.target.value })}
+                  />
+                  <Remover
+                    acao="Remover"
+                    rotulo={`o horário ${i + 1} de ${DIAS[wd]}`}
+                    onClick={() => set(periodos.filter((_, j) => j !== i))}
+                  />
+                </div>
+              ))}
+              {periodos.length < 4 && (
+                <Adicionar
+                  texto="Adicionar horário"
+                  rotulo={`Adicionar horário ${noDia(wd)}`}
+                  onClick={() => set(comIntervalo(periodos))}
+                />
+              )}
+            </div>
           </div>
         );
       })}
@@ -633,7 +640,7 @@ function Remover({ acao, rotulo, onClick }: { acao: string; rotulo: string; onCl
     <button type="button" className="remover" onClick={onClick} aria-label={`${acao} ${rotulo}`} title={acao}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <circle cx="12" cy="12" r="10" fill="currentColor" />
-        <path d="M7.5 12h9" stroke="var(--p-sobre-perigo)" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M7.5 12h9" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" />
       </svg>
     </button>
   );
@@ -845,7 +852,11 @@ function Regras({ agenda, muda, ocupado, marcar }: SecaoProps) {
   };
 
   return (
-    <Bloco id="regras" titulo="Antecedência e prazo">
+    <Bloco
+      id="regras"
+      titulo="Antecedência e prazo"
+      ajuda="A antecedência própria de um produto vale no lugar desta, para mais (ex: bolos de 48h) ou para menos (ex: salgados de 2h)."
+    >
       <form className="agenda__inline" onSubmit={salvar}>
         <div className="field">
           <label htmlFor="rg-ant">Antecedência mínima (horas)</label>
@@ -875,10 +886,6 @@ function Regras({ agenda, muda, ocupado, marcar }: SecaoProps) {
           Salvar
         </button>
       </form>
-      <p className="field__help">
-        A antecedência própria de um produto vale no lugar desta, para mais (ex: bolos de 48h) ou para menos (ex: salgados
-        de 2h).
-      </p>
     </Bloco>
   );
 }

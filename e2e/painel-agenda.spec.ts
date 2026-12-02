@@ -1,7 +1,7 @@
 // Horários sem retirada num bloco só (RF84; C191): as restrições de toda semana e os horários
 // fechados por lotação num dia ficam juntos na Agenda, com um seletor para o formulário e um
 // botão vermelho de remover em cada linha.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { diaBrasilia, entrarNoPainel } from './ajuda';
 
 const DESCRICAO = 'E2E-191';
@@ -69,4 +69,65 @@ test('C191: horários sem retirada de toda semana e de um dia ficam num bloco s�
   await expect(loja.getByRole('link', { name: 'Horários sem retirada' })).toBeVisible();
   await expect(loja.getByRole('link', { name: 'Horários lotados' })).toHaveCount(0);
   await expect(loja.getByRole('link', { name: 'Restrições de retirada' })).toHaveCount(0);
+});
+
+/** Caixa de um elemento na tela. */
+const caixa = async (l: Locator) => (await l.boundingBox())!;
+
+/** Campos do formulário com a mesma altura, e o botão numa linha própria, embaixo, à esquerda. */
+async function alinhado(form: Locator, botao: string) {
+  const campos = form.locator('input:visible, select:visible');
+  const alturas = await campos.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(new Set(alturas).size, `alturas ${alturas.join(', ')}`).toBe(1);
+  const primeiro = await caixa(campos.first());
+  const b = await caixa(form.getByRole('button', { name: botao, exact: true }));
+  expect(b.y).toBeGreaterThanOrEqual(primeiro.y + primeiro.height);
+  expect(Math.abs(b.x - primeiro.x)).toBeLessThanOrEqual(1);
+  expect(Math.round(b.height)).toBe(alturas[0]);
+}
+
+test('C192: os formulários da Agenda têm campos na mesma altura e o botão embaixo, à esquerda', async ({ page }) => {
+  await entrarNoPainel(page, '#agenda');
+  const regras = page.getByRole('region', { name: 'Antecedência e prazo' });
+  // A explicação vem logo depois do título, antes dos campos.
+  await expect(regras.locator('h3 + p')).toHaveText(
+    'A antecedência própria de um produto vale no lugar desta, para mais (ex: bolos de 48h) ou para menos (ex: salgados de 2h).',
+  );
+  await alinhado(regras.locator('form'), 'Salvar');
+
+  const sem = page.getByRole('region', { name: 'Horários sem retirada' });
+  await alinhado(sem.locator('form'), 'Criar');
+  await sem.getByLabel('Regra').selectOption({ label: 'Sem retirada das' });
+  await alinhado(sem.locator('form'), 'Criar');
+  await sem.getByRole('button', { name: 'Num dia' }).click();
+  await alinhado(sem.locator('form'), 'Fechar horário');
+});
+
+test('C193: o dia fica aberto pelos horários, sem interruptor', async ({ page }) => {
+  await entrarNoPainel(page, '#agenda');
+  const horario = page.getByRole('region', { name: 'Horário em vigor' });
+  const segunda = horario.getByRole('group', { name: 'Segunda' });
+  await expect(horario.getByRole('switch')).toHaveCount(0);
+
+  // Sem nenhum período, o dia está fechado.
+  const remover = segunda.getByRole('button', { name: /^Remover o horário/ });
+  while (await remover.count()) await remover.first().click();
+  await expect(segunda).toContainText('Fechado');
+
+  // O botão verde abre o dia e inclui outro período, um embaixo do outro.
+  const adicionar = segunda.getByRole('button', { name: 'Adicionar horário na Segunda' });
+  const verde = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--p-sucesso').trim(),
+  );
+  const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+  await expect(adicionar).toHaveCSS('color', rgb(verde));
+  await adicionar.click();
+  await expect(segunda).not.toContainText('Fechado');
+  await adicionar.click();
+  const abre1 = segunda.getByLabel('Segunda, período 1: abre');
+  const abre2 = segunda.getByLabel('Segunda, período 2: abre');
+  const [c1, c2] = [await caixa(abre1), await caixa(abre2)];
+  expect(c2.y).toBeGreaterThanOrEqual(c1.y + c1.height);
+  expect(Math.abs(c2.x - c1.x)).toBeLessThanOrEqual(1);
+  await expect(segunda.getByRole('button', { name: 'Remover o horário 2 de Segunda' })).toHaveClass(/remover/);
 });
