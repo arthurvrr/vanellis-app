@@ -108,26 +108,42 @@ test('C193: o dia fica aberto pelos horários, sem interruptor', async ({ page }
   const horario = page.getByRole('region', { name: 'Horário em vigor' });
   const segunda = horario.getByRole('group', { name: 'Segunda' });
   await expect(horario.getByRole('switch')).toHaveCount(0);
+  // A descrição diz que este é o horário comercial, base da retirada.
+  await expect(horario.locator('h3 + p')).toContainText('horário comercial');
 
   // Sem nenhum período, o dia está fechado.
   const remover = segunda.getByRole('button', { name: /^Remover o horário/ });
   while (await remover.count()) await remover.first().click();
   await expect(segunda).toContainText('Fechado');
 
-  // O botão verde abre o dia e inclui outro período, um embaixo do outro.
+  // O botão verde, só com o ícone, abre o dia e inclui mais períodos.
   const adicionar = segunda.getByRole('button', { name: 'Adicionar horário na Segunda' });
+  await expect(adicionar).toHaveText('');
   const verde = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--p-sucesso').trim(),
   );
   const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
   await expect(adicionar).toHaveCSS('color', rgb(verde));
-  await adicionar.click();
+  for (let i = 0; i < 3; i++) await adicionar.click();
   await expect(segunda).not.toContainText('Fechado');
-  await adicionar.click();
-  const abre1 = segunda.getByLabel('Segunda, período 1: abre');
-  const abre2 = segunda.getByLabel('Segunda, período 2: abre');
-  const [c1, c2] = [await caixa(abre1), await caixa(abre2)];
+  await expect(segunda.getByRole('button', { name: 'Remover o horário 3 de Segunda' })).toHaveClass(/remover/);
+
+  // No computador, dois por linha: o 1 e o 2 lado a lado, o 3 embaixo do 1.
+  const abre = (n: number) => caixa(segunda.getByLabel(`Segunda, período ${n}: abre`));
+  let [c1, c2, c3] = [await abre(1), await abre(2), await abre(3)];
+  expect(Math.abs(c2.y - c1.y)).toBeLessThanOrEqual(1);
+  expect(c2.x).toBeGreaterThan(c1.x);
+  expect(c3.y).toBeGreaterThanOrEqual(c1.y + c1.height);
+  expect(Math.abs(c3.x - c1.x)).toBeLessThanOrEqual(1);
+
+  // No celular, um por linha, sem passar da largura da tela.
+  await page.setViewportSize({ width: 390, height: 844 });
+  [c1, c2] = [await abre(1), await abre(2)];
   expect(c2.y).toBeGreaterThanOrEqual(c1.y + c1.height);
   expect(Math.abs(c2.x - c1.x)).toBeLessThanOrEqual(1);
-  await expect(segunda.getByRole('button', { name: 'Remover o horário 2 de Segunda' })).toHaveClass(/remover/);
+  const cartao = await caixa(horario);
+  for (const botao of [segunda.getByRole('button', { name: 'Remover o horário 3 de Segunda' }), adicionar]) {
+    const b = await caixa(botao);
+    expect(b.x + b.width).toBeLessThanOrEqual(cartao.x + cartao.width);
+  }
 });

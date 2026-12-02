@@ -80,22 +80,21 @@ function comIntervalo(periodos: Periodo[]): Periodo[] {
 /** "na Segunda", "no Sábado": o artigo do dia da semana. */
 const noDia = (wd: number) => `${wd === 0 || wd === 6 ? 'no' : 'na'} ${DIAS[wd]}`;
 
-/** Botão de incluir (RF86): círculo verde com mais, junto do texto, como nas listas do iPhone. */
-function Adicionar({ texto, rotulo, onClick }: { texto: string; rotulo: string; onClick: () => void }) {
+/** Botão de incluir (RF86): só o círculo verde com mais, como nas listas do iPhone. */
+function Adicionar({ rotulo, onClick }: { rotulo: string; onClick: () => void }) {
   return (
-    <button type="button" className="adicionar" onClick={onClick} aria-label={rotulo}>
+    <button type="button" className="adicionar" onClick={onClick} aria-label={rotulo} title="Adicionar horário">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <circle cx="12" cy="12" r="10" fill="currentColor" />
         <path d="M12 7.5v9M7.5 12h9" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" />
       </svg>
-      {texto}
     </button>
   );
 }
 
 /**
- * Horário de cada dia (RF86): os períodos um embaixo do outro, cada um com o botão vermelho de
- * remover, e o botão verde que inclui mais um. Sem período, o dia está fechado.
+ * Horário de cada dia (RF86): os períodos em grade, dois por linha (um no celular), cada um com o
+ * botão vermelho de remover, e o botão verde que inclui mais um. Sem período, o dia está fechado.
  */
 function EditorSemana({ value, onChange }: { value: Semana; onChange: (s: Semana) => void }) {
   return (
@@ -105,11 +104,20 @@ function EditorSemana({ value, onChange }: { value: Semana; onChange: (s: Semana
         const set = (ps: Periodo[]) => onChange({ ...value, [wd]: ps });
         const setPeriodo = (i: number, patch: Partial<Periodo>) =>
           set(periodos.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+        // O verde fica logo depois do último período, ou ao lado de "Fechado"; some no 4º período.
+        const adicionar = periodos.length < 4 && (
+          <Adicionar rotulo={`Adicionar horário ${noDia(wd)}`} onClick={() => set(comIntervalo(periodos))} />
+        );
         return (
           <div key={wd} className="week__row" role="group" aria-label={DIAS[wd]}>
             <span className="week__day">{DIAS[wd]}</span>
             <div className="week__periods">
-              {periodos.length === 0 && <span className="week__closed">Fechado</span>}
+              {periodos.length === 0 && (
+                <div className="week__times">
+                  <span className="week__closed">Fechado</span>
+                  {adicionar}
+                </div>
+              )}
               {periodos.map((p, i) => (
                 <div key={i} className="week__times">
                   <input
@@ -130,15 +138,9 @@ function EditorSemana({ value, onChange }: { value: Semana; onChange: (s: Semana
                     rotulo={`o horário ${i + 1} de ${DIAS[wd]}`}
                     onClick={() => set(periodos.filter((_, j) => j !== i))}
                   />
+                  {i === periodos.length - 1 && adicionar}
                 </div>
               ))}
-              {periodos.length < 4 && (
-                <Adicionar
-                  texto="Adicionar horário"
-                  rotulo={`Adicionar horário ${noDia(wd)}`}
-                  onClick={() => set(comIntervalo(periodos))}
-                />
-              )}
             </div>
           </div>
         );
@@ -273,7 +275,7 @@ function HorarioEmVigor({ agenda, muda, ocupado, marcar }: SecaoProps) {
       titulo="Horário em vigor"
       ajuda={
         c
-          ? `Vale ${periodo(c.validFrom, c.validUntil)}. Mudar aqui vale a partir de agora. A retirada vai até 30 minutos antes de fechar.`
+          ? `O horário comercial da loja em cada dia da semana. A retirada de encomendas segue este horário: vai até 30 minutos antes de fechar, menos os horários sem retirada. Vale ${periodo(c.validFrom, c.validUntil)}; mudar aqui vale a partir de agora.`
           : 'Nenhum horário cadastrado: o site não oferece dias de retirada.'
       }
     >
