@@ -318,3 +318,76 @@ body {
 .adicionar:hover {
   background: var(--p-sucesso-fundo);
 }
+
+/* Lista agrupada (RF87), como nos Ajustes do iPhone: título pequeno acima de um bloco arredondado,
+   linhas com ícone, nome, resumo do valor e seta, separadas por uma linha fina. */
+.lista-grupo {
+  margin-top: 1.25rem;
+}
+.lista-grupo__titulo {
+  margin: 0 0 0.4rem 1rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--p-texto-2);
+}
+.lista-grupo__linhas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--p-superficie);
+  box-shadow: var(--p-sombra-1);
+  overflow: hidden;
+}
+.lista-grupo__linhas li + li .linha {
+  border-top: 1px solid var(--p-borda);
+}
+.linha {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.9rem;
+  color: var(--p-texto);
+  text-decoration: none;
+}
+.linha:hover {
+  background: var(--p-superficie-2);
+}
+.linha__icone {
+  display: inline-flex;
+  color: var(--p-texto-2);
+}
+.linha__nome {
+  flex: 1 0 auto;
+}
+/* O resumo cabe numa linha: o que sobra vira reticências, e o nome nunca quebra por causa dele. */
+.linha__valor {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--p-texto-2);
+  font-size: 0.9rem;
+}
+.linha__seta {
+  flex-shrink: 0;
+  color: var(--p-texto-2);
+}
+
+/* Voltar das telas de seção (RF87): seta e nome da tela de cima, alvo de toque de 44px. */
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 2.75rem;
+  margin-left: -0.35rem;
+  padding-right: 0.5rem;
+  color: var(--p-texto);
+  text-decoration: none;
+}
+.voltar:hover {
+  text-decoration: underline;
+}
