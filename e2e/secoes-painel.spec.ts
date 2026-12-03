@@ -40,7 +40,8 @@ async function salvarProdutoNaSecao(page: Page, produto: string, secao: string) 
 
 test('C156–C158, C162–C164: o operador monta as seções, põe os produtos e exclui uma seção', async ({ page }) => {
   await page.goto('/painel/#categorias');
-  await page.getByRole('button', { name: `Seções de ${CARDAPIO}` }).click();
+  // As seções ficam na tela da categoria (RF93).
+  await page.getByRole('link', { name: `Editar ${CARDAPIO}` }).click();
   const nova = page.getByLabel(`Nova seção em ${CARDAPIO}`);
   // C156: criar em qualquer ordem e reordenar.
   for (const nome of ['Sobremesas', 'Prato principal', 'Bebidas']) {
@@ -76,7 +77,8 @@ test('C156–C158, C162–C164: o operador monta as seções, põe os produtos e
 
   // C163: excluir a seção pede confirmação com a contagem; o produto fica sem seção.
   await page.goto('/painel/#categorias');
-  await page.getByRole('button', { name: `Seções de ${CARDAPIO}` }).click();
+  // As seções ficam na tela da categoria (RF93).
+  await page.getByRole('link', { name: `Editar ${CARDAPIO}` }).click();
   let pergunta = '';
   page.once('dialog', (d) => {
     pergunta = d.message();

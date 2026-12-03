@@ -1,9 +1,10 @@
 import { formatDates, sectionNameProblem, shortDate, specialMenuProblem, type Until } from '@vanellis/shared';
-import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api, type CategoriaPainel, type ProdutoLista } from './api';
 import { FotoUpload } from './FotoUpload';
-import { Grupo, Icone, LAPIS, Linha, SetaSimples, SetaVazia, Voltar } from './ListaAgrupada';
+import { Adicionar, Grupo, Icone, LAPIS, Linha, Remover, SetaSimples, SetaVazia, Voltar } from './ListaAgrupada';
 import { ProdutoEditor } from './ProdutoEditor';
+import { avisarAoSair } from './saida';
 
 // Tela Produtos do painel, parte 1 (etapa 3): lista de produtos (RF15, RF53, RF54, RN41) e
 // categorias, que são as abas do cardápio (RF52, RN56). Cenários C43–C51. A edição completa
@@ -26,15 +27,23 @@ type Msg = { ok: boolean; text: string } | null;
  */
 function abaDoEndereco(): Aba {
   const h = window.location.hash;
-  if (h === '#categorias') return 'categorias';
+  if (h === '#categorias' || h.startsWith('#categorias/')) return 'categorias';
   if (h === '#produtos/lista' || h === '#produtos-sem-pdv') return 'produtos';
   return 'inicio';
+}
+
+/** '#categorias/12' = editar a categoria, '#categorias/nova' = nova, o resto = a lista (RF93). */
+function categoriaDoEndereco(): number | 'nova' | null {
+  const m = window.location.hash.match(/^#categorias\/(nova|\d+)$/);
+  if (!m) return null;
+  return m[1] === 'nova' ? 'nova' : Number(m[1]);
 }
 
 const ICONES = {
   lista: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
   categorias: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   novo: 'M12 5v14M5 12h14',
+  foto: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15.5 9.5h.01',
   precos: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
 };
 
@@ -67,23 +76,6 @@ function InicioProdutos({ produtos, categorias }: { produtos: ProdutoLista[]; ca
   );
 }
 
-function Seta({ dir, label, onClick }: { dir: 'subir' | 'descer'; label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="icon-btn" aria-label={label} title={label} onClick={onClick}>
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path
-          d={dir === 'subir' ? 'M6 14l6-6 6 6' : 'M6 10l6 6 6-6'}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </button>
-  );
-}
-
 const Thumb = ({ src }: { src: string | null }) =>
   src ? (
     <img className="thumb" src={src} alt="" loading="lazy" />
@@ -98,15 +90,27 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
   const [msg, setMsg] = useState<Msg>(null);
   const [filtroCat, setFiltroCat] = useState<Filtro>('todas');
   const [editor, setEditor] = useState(editorDoEndereco);
+  const [categoria, setCategoria] = useState(categoriaDoEndereco);
+  // Aviso que deve aparecer na tela para onde se vai (ex.: "Categoria salva." na lista). Trocar de
+  // tela limpa o aviso anterior; este entra depois da troca.
+  const avisoDaTroca = useRef<Msg>(null);
 
   useEffect(() => {
     const onHash = () => {
       setEditor(editorDoEndereco());
       setAba(abaDoEndereco());
+      setCategoria(categoriaDoEndereco());
+      setMsg(avisoDaTroca.current);
+      avisoDaTroca.current = null;
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  const navegar = (hash: string, aviso: Msg) => {
+    avisoDaTroca.current = aviso;
+    window.location.hash = hash;
+  };
 
   const erro = useCallback(
     (e: unknown) => {
@@ -155,20 +159,40 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
         onAuthError={onAuthError}
         aviso={msg?.ok ? msg.text : null}
         onDone={(text) => {
-          window.location.hash = '#produtos/lista';
           recarregar();
-          setMsg(text ? { ok: true, text } : null);
+          navegar('#produtos/lista', text ? { ok: true, text } : null);
         }}
         onOpen={(id, text) => {
           recarregar();
-          window.location.hash = `#produto/${id}`;
-          setMsg(text ? { ok: true, text } : null);
+          navegar(`#produto/${id}`, text ? { ok: true, text } : null);
         }}
       />
     );
   }
 
   if (aba === 'inicio') return <InicioProdutos produtos={produtos} categorias={categorias} />;
+
+  // Excluir ou mudar um cardápio muda os cardápios dos produtos (RF65, RN70).
+  const mudouCategorias = (c: CategoriaPainel[]) => {
+    setCategorias(c);
+    void api.produtos().then(setProdutos).catch(erro);
+  };
+
+  if (aba === 'categorias' && categoria !== null) {
+    const atual = categoria === 'nova' ? null : (categorias.find((c) => c.id === categoria) ?? null);
+    if (categoria !== 'nova' && !atual) return <p className="status">Categoria não encontrada.</p>;
+    return (
+      <EditorCategoria
+        key={String(categoria)}
+        categoria={atual}
+        act={act}
+        setCategorias={mudouCategorias}
+        erro={erro}
+        navegar={navegar}
+        msg={msg}
+      />
+    );
+  }
 
   return (
     <section className="painel__page produtos" aria-labelledby="produtos-title">
@@ -192,16 +216,7 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
           setProdutos={setProdutos}
         />
       ) : (
-        <ListaCategorias
-          categorias={categorias}
-          act={act}
-          setCategorias={(c) => {
-            setCategorias(c);
-            // Excluir ou mudar um cardápio muda os cardápios dos produtos (RF65, RN70).
-            void api.produtos().then(setProdutos).catch(erro);
-          }}
-          erro={erro}
-        />
+        <ListaCategorias categorias={categorias} act={act} setCategorias={mudouCategorias} />
       )}
     </section>
   );
@@ -531,38 +546,150 @@ function CamposEspecial({ value, onChange }: { value: Especial; onChange: (v: Es
   );
 }
 
+/** Resumo da categoria na lista (RF93): produtos e seções. */
+function resumoCategoria(c: CategoriaPainel): string {
+  const partes = [quantos(c.productCount, 'produto', 'produtos')];
+  if (c.sections.length) partes.push(quantos(c.sections.length, 'seção', 'seções'));
+  if (c.productCount === 0) partes.push('não aparece no site');
+  return partes.join(' · ');
+}
+
+/** Capa na linha da categoria; sem capa, um ícone neutro em vez de um espaço vazio (RF93). */
+const CapaDaLinha = ({ src }: { src: string | null }) =>
+  src ? (
+    <img className="thumb" src={src} alt="" loading="lazy" />
+  ) : (
+    <span className="thumb thumb--icone" aria-hidden="true">
+      <Icone d={ICONES.foto} />
+    </span>
+  );
+
+/** Lista das categorias (RF93; C202): uma linha por categoria e o lápis que abre a tela dela. */
 function ListaCategorias({
   categorias,
   act,
   setCategorias,
-  erro,
 }: {
   categorias: CategoriaPainel[];
   act: <T>(fn: () => Promise<T>, apply: (v: T) => void, ok?: string) => Promise<boolean>;
   setCategorias: (c: CategoriaPainel[]) => void;
-  erro: (e: unknown) => void;
 }) {
-  const [editando, setEditando] = useState<number | 'nova' | null>(null);
-  const [comSecoes, setComSecoes] = useState<number | null>(null);
-  const [form, setForm] = useState(vazio);
-  const [enviandoCapa, setEnviandoCapa] = useState(false);
+  const [ordenar, setOrdenar] = useState(false);
+  return (
+    <>
+      <div className="toolbar">
+        <p className="field__help toolbar__ajuda">
+          Cada categoria é uma aba do cardápio e um cartão na entrada. Uma categoria sem produtos não aparece no site.
+        </p>
+        <span className="toolbar__acoes">
+          <button type="button" className="switch__btn" aria-pressed={ordenar} onClick={() => setOrdenar(!ordenar)}>
+            {ordenar ? 'Concluir' : 'Ordenar'}
+          </button>
+          <a className="add toolbar__new" href="#categorias/nova">
+            + Nova categoria
+          </a>
+        </span>
+      </div>
+      <section className="plist">
+        <div className="plist__bloco">
+          <ul>
+            {categorias.map((c, i) => (
+              <li key={c.id} className="prow">
+                <CapaDaLinha src={c.coverImageUrl} />
+                <div className="prow__info">
+                  <strong>{c.name}</strong>
+                  <span className="prow__desc">{resumoCategoria(c)}</span>
+                  {(c.special || c.specialWarnings.length > 0) && (
+                    <span className="prow__tags">
+                      {c.special && (
+                        <span className={situacaoEspecial(c).aviso ? 'tag tag--warn' : 'tag tag--especial'}>
+                          ★ Especial · {situacaoEspecial(c).texto}
+                        </span>
+                      )}
+                      {c.specialWarnings.map((w) => (
+                        <span key={w} className="tag tag--warn">
+                          {w}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </div>
+                {ordenar ? (
+                  <span className="prow__order">
+                    {i > 0 ? (
+                      <SetaSimples
+                        dir="subir"
+                        label={`Subir ${c.name}`}
+                        onClick={() => act(() => api.moveCategoria(c.id, 'subir'), setCategorias)}
+                      />
+                    ) : (
+                      <SetaVazia />
+                    )}
+                    {i < categorias.length - 1 ? (
+                      <SetaSimples
+                        dir="descer"
+                        label={`Descer ${c.name}`}
+                        onClick={() => act(() => api.moveCategoria(c.id, 'descer'), setCategorias)}
+                      />
+                    ) : (
+                      <SetaVazia />
+                    )}
+                  </span>
+                ) : (
+                  <a className="prow__editar" href={`#categorias/${c.id}`} aria-label={`Editar ${c.name}`} title="Editar">
+                    <Icone d={LAPIS} />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </>
+  );
+}
 
-  const abrir = (c: CategoriaPainel | null) => {
-    setEditando(c ? c.id : 'nova');
-    setForm(
-      c
+/** A tela de uma categoria (RF93): dados, capa, cardápio especial, seções e as ações no fim. */
+function EditorCategoria({
+  categoria,
+  act,
+  setCategorias,
+  erro,
+  navegar,
+  msg,
+}: {
+  /** null = nova categoria */
+  categoria: CategoriaPainel | null;
+  act: <T>(fn: () => Promise<T>, apply: (v: T) => void, ok?: string) => Promise<boolean>;
+  setCategorias: (c: CategoriaPainel[]) => void;
+  erro: (e: unknown) => void;
+  navegar: (hash: string, aviso: Msg) => void;
+  msg: Msg;
+}) {
+  const inicial = useMemo(
+    () =>
+      categoria
         ? {
-            name: c.name,
-            description: c.description ?? '',
-            coverImageUrl: c.coverImageUrl,
-            especial: c.special !== null,
-            special: c.special
-              ? { visibleFrom: c.special.visibleFrom, pickupDates: c.special.pickupDates }
+            name: categoria.name,
+            description: categoria.description ?? '',
+            coverImageUrl: categoria.coverImageUrl,
+            especial: categoria.special !== null,
+            special: categoria.special
+              ? { visibleFrom: categoria.special.visibleFrom, pickupDates: categoria.special.pickupDates }
               : vazio.special,
           }
         : vazio,
-    );
-  };
+    [categoria],
+  );
+  const [form, setForm] = useState(inicial);
+  const [enviandoCapa, setEnviandoCapa] = useState(false);
+  const dirty = JSON.stringify(form) !== JSON.stringify(inicial);
+
+  // Mudança não salva pergunta antes de sair, como no editor de produto (G22).
+  useEffect(() => {
+    avisarAoSair(dirty ? 'Sair sem salvar? As mudanças serão perdidas.' : null);
+    return () => avisarAoSair(null);
+  }, [dirty]);
 
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
@@ -573,191 +700,145 @@ function ListaCategorias({
       special: form.especial ? form.special : null,
     };
     const ok = await act(
-      () => (editando === 'nova' ? api.criaCategoria(dados) : api.editaCategoria(editando as number, dados)),
+      () => (categoria ? api.editaCategoria(categoria.id, dados) : api.criaCategoria(dados)),
       setCategorias,
-      editando === 'nova' ? `Categoria "${form.name}" criada.` : 'Categoria salva.',
     );
-    if (ok) setEditando(null);
+    if (!ok) return;
+    avisarAoSair(null);
+    navegar('#categorias', { ok: true, text: categoria ? 'Categoria salva.' : `Categoria "${form.name}" criada.` });
+  };
+
+  const excluir = async () => {
+    if (!categoria) return;
+    // Os produtos dela são desvinculados, sem ser excluídos (RF65, RN70, C132, C133).
+    const sozinhos = categoria.exclusiveCount;
+    const outros = categoria.productCount - sozinhos;
+    const partes = [
+      outros ? `${outros} ${outros === 1 ? 'produto continua' : 'produtos continuam'} nos outros cardápios` : '',
+      sozinhos
+        ? `${sozinhos} ${sozinhos === 1 ? 'produto fica' : 'produtos ficam'} sem cardápio e ${sozinhos === 1 ? 'sai' : 'saem'} do site, até ser${sozinhos === 1 ? '' : 'em'} vinculado${sozinhos === 1 ? '' : 's'} de novo`
+        : '',
+    ].filter(Boolean);
+    const aviso = partes.length ? ` ${partes.join('; ')}. Nenhum produto é excluído.` : '';
+    if (!window.confirm(`Excluir a categoria ${categoria.name}?${aviso} Isso não pode ser desfeito.`)) return;
+    if (await act(() => api.excluiCategoria(categoria.id), setCategorias)) {
+      avisarAoSair(null);
+      navegar('#categorias', { ok: true, text: `Categoria ${categoria.name} excluída.` });
+    }
   };
 
   const problemaEspecial = form.especial ? specialMenuProblem(form.special) : null;
 
-  const formulario = (
-    <form className="cat-form" onSubmit={salvar}>
-      <div className="field">
-        <label htmlFor="cat-nome">Nome da aba</label>
-        <input
-          id="cat-nome"
-          required
-          maxLength={50}
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="cat-frase">Frase (aparece na entrada e no topo do cardápio)</label>
-        <input
-          id="cat-frase"
-          maxLength={160}
-          placeholder="Ex: Fritos e assados no dia, para festas e reuniões."
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-        />
-      </div>
-      <FotoCapa
-        value={form.coverImageUrl}
-        onChange={(url) => setForm((f) => ({ ...f, coverImageUrl: url }))}
-        erro={erro}
-        onBusy={setEnviandoCapa}
-      />
-      <label className="check especial__toggle">
-        <input
-          type="checkbox" role="switch" className="interruptor"
-          checked={form.especial}
-          onChange={(e) => setForm({ ...form, especial: e.target.checked })}
-        />
-        Cardápio especial (ex: Ceia de Natal): aparece só num período e tem datas de retirada próprias
-      </label>
-      {form.especial && <CamposEspecial value={form.special} onChange={(special) => setForm({ ...form, special })} />}
-      {problemaEspecial && (
-        <p className="field__error" role="alert">
-          {problemaEspecial}
+  return (
+    <section className="painel__page editor-categoria" aria-labelledby="categoria-title">
+      <Voltar href="#categorias" para="Categorias" />
+      <h2 id="categoria-title">{categoria ? categoria.name : 'Nova categoria'}</h2>
+      {msg && (
+        <p className={msg.ok ? 'form-ok agenda__msg' : 'field__error agenda__msg'} role={msg.ok ? 'status' : 'alert'}>
+          {msg.text}
         </p>
       )}
-      <div className="agenda__actions">
-        <button type="button" className="link" onClick={() => setEditando(null)}>
-          Cancelar
-        </button>
-        {/* Salvar antes de a capa chegar gravaria a categoria sem ela. */}
-        <button type="submit" className="add" disabled={problemaEspecial !== null || enviandoCapa}>
-          {enviandoCapa ? 'Enviando foto…' : editando === 'nova' ? 'Criar categoria' : 'Salvar'}
-        </button>
-      </div>
-    </form>
-  );
+      <form onSubmit={salvar}>
+        <div className="card-form editor__block">
+          <div className="field">
+            <label htmlFor="cat-nome">Nome da aba</label>
+            <input
+              id="cat-nome"
+              required
+              maxLength={50}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="cat-frase">Frase (aparece na entrada e no topo do cardápio)</label>
+            <input
+              id="cat-frase"
+              maxLength={160}
+              placeholder="Ex: Fritos e assados no dia, para festas e reuniões."
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </div>
+          <FotoCapa
+            value={form.coverImageUrl}
+            onChange={(url) => setForm((f) => ({ ...f, coverImageUrl: url }))}
+            erro={erro}
+            onBusy={setEnviandoCapa}
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              role="switch"
+              className="interruptor"
+              checked={form.especial}
+              onChange={(e) => setForm({ ...form, especial: e.target.checked })}
+            />
+            Cardápio especial
+          </label>
+          <p className="field__help">Ex: Ceia de Natal. Aparece só num período e tem datas de retirada próprias.</p>
+          {form.especial && <CamposEspecial value={form.special} onChange={(special) => setForm({ ...form, special })} />}
+          {problemaEspecial && (
+            <p className="field__error" role="alert">
+              {problemaEspecial}
+            </p>
+          )}
+          {/* Ocultar um cardápio especial vale na hora, sem salvar (RF17). */}
+          {categoria?.special && (
+            <>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="interruptor"
+                  checked={!categoria.special.hidden}
+                  onChange={() =>
+                    act(
+                      () => api.ocultaCategoria(categoria.id, !categoria.special!.hidden),
+                      setCategorias,
+                      categoria.special!.hidden ? `${categoria.name} reexibido.` : `${categoria.name} oculto: saiu do site.`,
+                    )
+                  }
+                />
+                Mostrar no site
+              </label>
+              <p className="field__help">{situacaoEspecial(categoria).texto}. Vale na hora, sem salvar.</p>
+            </>
+          )}
+        </div>
 
-  return (
-    <section className="card-form plist">
-      <p className="field__help">
-        Cada categoria é uma aba do cardápio e um cartão na entrada. Uma categoria sem produtos não aparece no site.
-      </p>
-      <ul>
-        {categorias.map((c, i) =>
-          editando === c.id ? (
-            <li key={c.id} className="prow prow--form">
-              {formulario}
-            </li>
+        <p className="lista-grupo__titulo">Seções</p>
+        <div className="card-form editor__block">
+          {categoria ? (
+            <SecoesDoCardapio categoria={categoria} act={act} setCategorias={setCategorias} />
           ) : (
-            <Fragment key={c.id}>
-              <li className="prow">
-                <Thumb src={c.coverImageUrl} />
-                <div className="prow__info">
-                  <strong>{c.name}</strong>
-                  <span className="prow__desc">{c.description ?? 'Sem frase'}</span>
-                  <span className="tag">
-                    {c.productCount} {c.productCount === 1 ? 'produto' : 'produtos'}
-                    {c.productCount === 0 && ' · não aparece no site'}
-                  </span>
-                  {c.special && (
-                    <span className={situacaoEspecial(c).aviso ? 'tag tag--warn' : 'tag tag--especial'}>
-                      ★ Especial · {situacaoEspecial(c).texto}
-                    </span>
-                  )}
-                  {c.specialWarnings.map((w) => (
-                    <span key={w} className="tag tag--warn">
-                      {w}
-                    </span>
-                  ))}
-                </div>
-                {c.special && (
-                  <button
-                    type="button"
-                    className={c.special.hidden ? 'toggle' : 'toggle toggle--on'}
-                    aria-pressed={!c.special.hidden}
-                    onClick={() =>
-                      act(
-                        () => api.ocultaCategoria(c.id, !c.special!.hidden),
-                        setCategorias,
-                        c.special!.hidden ? `${c.name} reexibido.` : `${c.name} oculto: saiu do site.`,
-                      )
-                    }
-                  >
-                    {c.special.hidden ? 'Reexibir' : 'Ocultar'}
-                  </button>
-                )}
-                <span className="prow__order">
-                  {i > 0 && (
-                    <Seta
-                      dir="subir"
-                      label={`Subir ${c.name}`}
-                      onClick={() => act(() => api.moveCategoria(c.id, 'subir'), setCategorias)}
-                    />
-                  )}
-                  {i < categorias.length - 1 && (
-                    <Seta
-                      dir="descer"
-                      label={`Descer ${c.name}`}
-                      onClick={() => act(() => api.moveCategoria(c.id, 'descer'), setCategorias)}
-                    />
-                  )}
-                </span>
-                <button
-                  type="button"
-                  className="link"
-                  aria-label={`Seções de ${c.name}`}
-                  aria-expanded={comSecoes === c.id}
-                  onClick={() => setComSecoes(comSecoes === c.id ? null : c.id)}
-                >
-                  Seções ({c.sections.length})
-                </button>
-                <button type="button" className="link" onClick={() => abrir(c)}>
-                  Editar
-                </button>
-                <button
-                  type="button"
-                  className="link link--danger"
-                  onClick={() => {
-                    // Os produtos dela são desvinculados, sem ser excluídos (RF65, RN70, C132, C133).
-                    const sozinhos = c.exclusiveCount;
-                    const outros = c.productCount - sozinhos;
-                    const partes = [
-                      outros ? `${outros} ${outros === 1 ? 'produto continua' : 'produtos continuam'} nos outros cardápios` : '',
-                      sozinhos
-                        ? `${sozinhos} ${sozinhos === 1 ? 'produto fica' : 'produtos ficam'} sem cardápio e ${sozinhos === 1 ? 'sai' : 'saem'} do site, até ser${sozinhos === 1 ? '' : 'em'} vinculado${sozinhos === 1 ? '' : 's'} de novo`
-                        : '',
-                    ].filter(Boolean);
-                    const aviso = partes.length ? ` ${partes.join('; ')}. Nenhum produto é excluído.` : '';
-                    if (window.confirm(`Excluir a categoria ${c.name}?${aviso} Isso não pode ser desfeito.`)) {
-                      void act(() => api.excluiCategoria(c.id), setCategorias, `Categoria ${c.name} excluída.`);
-                    }
-                  }}
-                >
-                  Excluir
-                </button>
-              </li>
-              {comSecoes === c.id && (
-                <li className="prow prow--form">
-                  <SecoesDoCardapio categoria={c} act={act} setCategorias={setCategorias} />
-                </li>
-              )}
-            </Fragment>
-          ),
-        )}
-      </ul>
-      {editando === 'nova' ? (
-        <div className="prow--form">{formulario}</div>
-      ) : (
-        <button type="button" className="switch__btn agenda__open" onClick={() => abrir(null)}>
-          Nova categoria
-        </button>
-      )}
+            <p className="field__help">Crie a categoria para incluir seções.</p>
+          )}
+        </div>
+
+        <div className="editor__acoes-fim">
+          {/* Salvar antes de a capa chegar gravaria a categoria sem ela. */}
+          <button type="submit" className="add editor__salvar" disabled={problemaEspecial !== null || enviandoCapa}>
+            {enviandoCapa ? 'Enviando foto…' : categoria ? 'Salvar' : 'Criar categoria'}
+          </button>
+          <button type="button" className="linha-acao" onClick={() => (window.location.hash = '#categorias')}>
+            Cancelar
+          </button>
+          {categoria && (
+            <button type="button" className="linha-acao linha-acao--perigo" onClick={excluir}>
+              Excluir categoria
+            </button>
+          )}
+        </div>
+      </form>
     </section>
   );
 }
 
 /**
- * As seções de um cardápio (RF71): criar, renomear, ordenar e excluir. Excluir deixa os produtos
- * sem seção, no cardápio, depois de confirmar quantos são (RN82).
+ * As seções de um cardápio (RF71, RF93): ordenar com setas simples, renomear pelo lápis, remover
+ * com o ícone vermelho e adicionar com o verde. Valem na hora, sem o Salvar da categoria. Excluir
+ * deixa os produtos sem seção, no cardápio, depois de confirmar quantos são (RN82).
  */
 function SecoesDoCardapio({
   categoria,
@@ -780,80 +861,88 @@ function SecoesDoCardapio({
     return p === null;
   };
 
-  const incluir = async (e: FormEvent) => {
-    e.preventDefault();
+  const incluir = async () => {
     if (!conferir(nova)) return;
     if (await act(() => api.criaSecao(categoria.id, nova), setCategorias)) setNova('');
   };
 
-  const renomear = async (e: FormEvent) => {
-    e.preventDefault();
+  const renomear = async () => {
     if (!renomeando || !conferir(renomeando.nome, renomeando.id)) return;
     if (await act(() => api.renomeiaSecao(renomeando.id, renomeando.nome), setCategorias)) setRenomeando(null);
+  };
+
+  // Enter num campo de seção não envia o formulário da categoria.
+  const aoTeclar = (acao: () => void) => (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    acao();
   };
 
   return (
     <div className="secoes">
       <p className="field__help">
         As seções organizam {categoria.name} no site, na ordem abaixo. Os produtos sem seção aparecem no fim. A seção de
-        cada produto é escolhida no cadastro dele.
+        cada produto é escolhida no cadastro dele. Valem na hora, sem salvar.
       </p>
       {secoes.length > 0 && (
         <ul className="secoes__lista" aria-label={`Seções de ${categoria.name}`}>
           {secoes.map((s, i) => (
             <li key={s.id} className="secao">
               {renomeando?.id === s.id ? (
-                <form className="secao__form" onSubmit={renomear}>
+                <span className="secao__form">
                   <input
                     aria-label={`Novo nome de ${s.name}`}
                     maxLength={50}
                     value={renomeando.nome}
                     onChange={(e) => setRenomeando({ id: s.id, nome: e.target.value })}
+                    onKeyDown={aoTeclar(() => void renomear())}
                   />
-                  <button type="submit" className="switch__btn">
+                  <button type="button" className="switch__btn" onClick={() => void renomear()}>
                     Salvar nome
                   </button>
                   <button type="button" className="link" onClick={() => setRenomeando(null)}>
                     Cancelar
                   </button>
-                </form>
+                </span>
               ) : (
                 <>
+                  <span className="secao__nome">{s.name}</span>
+                  <span className="secao__conta">{quantos(s.productIds.length, 'produto', 'produtos')}</span>
                   <span className="prow__order">
-                    {i > 0 && (
-                      <Seta
+                    {i > 0 ? (
+                      <SetaSimples
                         dir="subir"
                         label={`Subir seção ${s.name}`}
                         onClick={() => act(() => api.moveSecao(s.id, 'subir'), setCategorias)}
                       />
+                    ) : (
+                      <SetaVazia />
                     )}
-                    {i < secoes.length - 1 && (
-                      <Seta
+                    {i < secoes.length - 1 ? (
+                      <SetaSimples
                         dir="descer"
                         label={`Descer seção ${s.name}`}
                         onClick={() => act(() => api.moveSecao(s.id, 'descer'), setCategorias)}
                       />
+                    ) : (
+                      <SetaVazia />
                     )}
-                  </span>
-                  <span className="secao__nome">{s.name}</span>
-                  <span className="tag">
-                    {s.productIds.length} {s.productIds.length === 1 ? 'produto' : 'produtos'}
                   </span>
                   <button
                     type="button"
-                    className="link"
+                    className="prow__editar"
                     aria-label={`Renomear seção ${s.name}`}
+                    title="Renomear"
                     onClick={() => {
                       setProblema(null);
                       setRenomeando({ id: s.id, nome: s.name });
                     }}
                   >
-                    Renomear
+                    <Icone d={LAPIS} />
                   </button>
-                  <button
-                    type="button"
-                    className="link link--danger"
-                    aria-label={`Excluir seção ${s.name}`}
+                  <Remover
+                    acao="Excluir seção"
+                    rotulo={s.name}
                     onClick={() => {
                       const n = s.productIds.length;
                       const aviso = n
@@ -863,27 +952,24 @@ function SecoesDoCardapio({
                         void act(() => api.excluiSecao(s.id), setCategorias, `Seção ${s.name} excluída.`);
                       }
                     }}
-                  >
-                    Excluir
-                  </button>
+                  />
                 </>
               )}
             </li>
           ))}
         </ul>
       )}
-      <form className="secao__form" onSubmit={incluir}>
+      <div className="secao__nova">
         <input
           aria-label={`Nova seção em ${categoria.name}`}
-          placeholder="Ex: Sobremesas"
+          placeholder="Nova seção. Ex: Sobremesas"
           maxLength={50}
           value={nova}
           onChange={(e) => setNova(e.target.value)}
+          onKeyDown={aoTeclar(() => void incluir())}
         />
-        <button type="submit" className="switch__btn">
-          Incluir seção
-        </button>
-      </form>
+        <Adicionar rotulo="Incluir seção" titulo="Incluir seção" onClick={() => void incluir()} />
+      </div>
       {problema && (
         <p className="field__error" role="alert">
           {problema}

@@ -2236,3 +2236,98 @@
     margin-left: 0;
   }
 }
+
+/* ---------- Categorias (RF93) ---------- */
+.toolbar__ajuda {
+  flex: 1 1 20rem;
+  margin: 0;
+  align-self: center;
+}
+/* Sem capa: ícone neutro do tamanho da miniatura, em vez de um espaço vazio. */
+.thumb--icone {
+  display: inline-grid;
+  place-items: center;
+  color: var(--p-texto-2);
+  background: var(--p-superficie-2);
+}
+.editor-categoria {
+  max-width: 56rem;
+}
+.editor-categoria .field input:not([type='checkbox']):not([type='date']) {
+  width: 100%;
+  box-sizing: border-box;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  border: 1px solid var(--p-borda-forte);
+  border-radius: 10px;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+}
+.editor-categoria .lista-grupo__titulo {
+  margin-top: 1.25rem;
+}
+/* Seções: linhas finas, como as opções de um grupo no editor de produto. */
+.secoes__lista {
+  border-radius: 12px;
+  background: var(--p-superficie-2);
+  overflow: hidden;
+}
+.secao {
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  min-height: 3rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.9rem;
+  border-bottom: 0;
+}
+.secao + .secao {
+  border-top: 1px solid var(--p-borda);
+}
+.secao__nome {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.secao__conta {
+  font-size: 0.85rem;
+  color: var(--p-texto-2);
+  white-space: nowrap;
+}
+.secao .remover {
+  margin: 0;
+}
+.secao__form {
+  flex: 1;
+  flex-wrap: nowrap;
+}
+.secao__form input,
+.secao__nova input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  border: 1px solid var(--p-borda-forte);
+  border-radius: 10px;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+}
+.secao__nova {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+@media (max-width: 560px) {
+  .secao__conta {
+    display: none;
+  }
+}
+/* O lápis de renomear é um botão, e não um link: sem a borda e o fundo padrão de botão. */
+button.prow__editar {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
