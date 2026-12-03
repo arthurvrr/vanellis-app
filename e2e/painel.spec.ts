@@ -13,44 +13,25 @@ function responderPergunta(page: Page, aceitar: boolean): Promise<string> {
   });
 }
 
-test('G21: regra editada sem salvar e data bloqueada cadastrada: a regra editada continua na tela', async ({ page }) => {
-  await entrarNoPainel(page, '#agenda');
-  const antecedencia = page.getByLabel('Antecedência mínima (horas)');
-  const nova = (await antecedencia.inputValue()) === '7' ? '8' : '7';
-  await antecedencia.fill(nova);
-
-  const data = diaBrasilia(40);
-  await page.locator('#bl-data').fill(data);
-  await page.getByRole('button', { name: 'Bloquear' }).click();
-  try {
-    await expect(page.getByText('Data bloqueada.')).toBeVisible();
-    await expect(antecedencia).toHaveValue(nova);
-  } finally {
-    await page.request.delete(`/api/painel/agenda/datas-bloqueadas/${data}`, { data: {} });
-  }
-});
-
-test('G21: agenda com mudança não salva pergunta antes de trocar de tela; as subseções não perguntam', async ({
+test('G21: seção da agenda com mudança não salva pergunta antes de ir a outra seção ou outra tela', async ({
   page,
 }) => {
-  await entrarNoPainel(page, '#agenda');
+  await entrarNoPainel(page, '#agenda/regras');
   const antecedencia = page.getByLabel('Antecedência mínima (horas)');
   const nova = (await antecedencia.inputValue()) === '7' ? '8' : '7';
   await antecedencia.fill(nova);
 
-  // Ir a outra seção da própria Agenda é só rolar a tela: sem pergunta.
-  let perguntou = false;
-  const marcar = () => (perguntou = true);
-  page.on('dialog', marcar);
-  await page.getByRole('link', { name: 'Datas especiais' }).click();
-  await expect(page).toHaveURL(/#agenda\/especiais$/);
-  page.off('dialog', marcar);
-  expect(perguntou).toBe(false);
+  // Cada seção tem tela própria (RF88): ir a outra seção pergunta; ficando, a mudança continua.
+  const outraSecao = responderPergunta(page, false);
+  await page.locator('.sidebar').getByRole('link', { name: 'Datas especiais' }).click();
+  expect(await outraSecao).toContain('não foram salvas');
+  await expect(page).toHaveURL(/#agenda\/regras$/);
+  await expect(antecedencia).toHaveValue(nova);
 
-  // Trocar de tela pergunta; ficando, a mudança continua.
-  const pergunta = responderPergunta(page, false);
+  // Trocar de tela também pergunta.
+  const outraTela = responderPergunta(page, false);
   await page.getByRole('link', { name: 'Início' }).click();
-  expect(await pergunta).toContain('não foram salvas');
+  expect(await outraTela).toContain('não foram salvas');
   await expect(antecedencia).toHaveValue(nova);
 });
 

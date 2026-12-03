@@ -29,7 +29,7 @@ test('C187: nas telas do painel, ligar e desligar é sempre um interruptor', asy
   await expect(conteudo(page).getByRole('switch', { name: /Cardápio especial/ })).toBeVisible();
   await expect(conteudo(page).getByRole('checkbox')).toHaveCount(0);
 
-  await page.goto('/painel/#agenda');
+  await page.goto('/painel/#agenda/entrega');
   await expect(conteudo(page).getByRole('switch', { name: 'Oferecer tele-entrega no site' })).toBeVisible();
   await expect(conteudo(page).getByRole('checkbox')).toHaveCount(0);
 });
