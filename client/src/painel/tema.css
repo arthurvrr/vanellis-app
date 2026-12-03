@@ -338,7 +338,16 @@ body {
   border-radius: 12px;
   background: var(--p-superficie);
   box-shadow: var(--p-sombra-1);
-  overflow: hidden;
+  /* Sem overflow: hidden, para o balão do "?" (RF93) passar da borda do bloco sem ser cortado;
+     os cantos do fundo ao passar o mouse ficam na primeira e na última linha. */
+}
+.lista-grupo__linhas > li:first-child > .linha {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+.lista-grupo__linhas > li:last-child > .linha {
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
 }
 .lista-grupo__linhas li + li .linha {
   border-top: 1px solid var(--p-borda);
