@@ -40,6 +40,39 @@ test('C199: cada opção numa linha, ajustes recolhidos e as ações no fim da t
   await expect(conteudo(page).getByRole('button', { name: `Remover opção ${opcao}` })).toBeVisible();
   await expect(conteudo(page).getByRole('button', { name: 'Remover', exact: true })).toHaveCount(0);
 
+  // O ajuste do grupo usa o mesmo lápis de editar da lista de produtos, sem a seta.
+  await expect(ajustes.locator('svg path')).toHaveAttribute('d', /^M12 20h9/);
+
+  // A linha da opção fica alinhada: nome, interruptor e remover no mesmo centro, campo baixo.
+  const meio = async (l: ReturnType<Page['locator']>) => {
+    const b = (await l.boundingBox())!;
+    return b.y + b.height / 2;
+  };
+  const linha = conteudo(page).locator('.opcao').filter({ has: page.getByRole('button', { name: `Remover opção ${opcao}` }) });
+  const nome = linha.getByRole('textbox', { name: 'Nome da opção' });
+  const centro = await meio(nome);
+  for (const outro of [
+    linha.getByRole('switch'),
+    linha.getByRole('button', { name: `Remover opção ${opcao}` }),
+    linha.getByRole('button', { name: `Descrição de ${opcao}` }),
+  ]) {
+    expect(Math.abs((await meio(outro)) - centro)).toBeLessThanOrEqual(2);
+  }
+  expect((await nome.boundingBox())!.height).toBeLessThanOrEqual(40);
+
+  // A descrição (aberta acima) começa na mesma borda da foto da opção.
+  expect(semDesc.name).toBe(opcao);
+  const foto = (await linha.locator('.foto-mini .thumb').boundingBox())!;
+  const desc = (await linha.getByRole('textbox', { name: `Descrição da opção ${opcao}` }).boundingBox())!;
+  expect(Math.abs(desc.x - foto.x)).toBeLessThanOrEqual(1);
+
+  // A primeira opção só pode descer: no lugar da subida não há nada que pareça clicável.
+  await expect(linha.getByRole('button', { name: `Subir ${opcao}` })).toHaveCount(0);
+  for (const vazio of await conteudo(page).locator('.seta-vazia').all()) {
+    expect(await vazio.evaluate((e) => getComputedStyle(e).cursor)).not.toBe('pointer');
+  }
+  await expect(conteudo(page).locator('span.seta-simples')).toHaveCount(0);
+
   // Ações no fim, na ordem, e nenhuma barra fixa.
   const adicionarGrupo = conteudo(page).getByRole('button', { name: '+ Adicionar grupo' });
   const salvar = conteudo(page).getByRole('button', { name: 'Salvar', exact: true });

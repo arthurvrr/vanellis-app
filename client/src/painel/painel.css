@@ -704,15 +704,16 @@
   gap: 0.25rem;
 }
 .grupo__nome {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   width: 100%;
   min-width: 0;
+  box-sizing: border-box;
+  height: 2.5rem;
   font: inherit;
   font-weight: 600;
-  padding: 0.5rem 0.6rem;
+  padding: 0 0.6rem;
   border: 1px solid var(--p-borda-forte);
   border-radius: 10px;
-  min-height: 2.5rem;
   background: var(--p-superficie);
   color: var(--p-texto);
 }
@@ -786,31 +787,47 @@
 .opcao + .opcao {
   border-top: 1px solid var(--p-borda);
 }
-.opcao__linha {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.5rem;
+.opcao__linha,
+.opcoes__cabeca {
+  display: grid;
+  grid-template-columns: var(--opcao-colunas);
+  align-items: center;
+  column-gap: 0.5rem;
+}
+/* Rótulos dos campos, uma vez só por grupo, em cima da coluna de cada campo. */
+.opcoes__cabeca {
+  margin: 0.6rem 0 -0.3rem;
+  padding: 0 0.6rem;
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: var(--p-texto-2);
 }
 .opcao__name {
-  flex: 1 1 9rem;
   min-width: 0;
+  box-sizing: border-box;
+  height: 2.25rem;
   font: inherit;
-  padding: 0.5rem 0.6rem;
+  padding: 0 0.6rem;
   border: 1px solid var(--p-borda-forte);
   border-radius: 10px;
-  min-height: 2.5rem;
   background: var(--p-superficie);
   color: var(--p-texto);
 }
 .opcao .nfield {
-  width: 6.5rem;
+  min-width: 0;
+}
+.opcao .nfield input {
+  box-sizing: border-box;
+  height: calc(2.25rem - 2px);
+  min-height: 0;
+  padding: 0 0.6rem;
+}
+.opcao .nfield > input {
+  height: 2.25rem;
 }
 .opcao__acoes {
   display: inline-flex;
   align-items: center;
-  margin-left: auto;
-  min-height: 2.75rem;
 }
 .opcao__acoes .interruptor {
   margin-right: 0.25rem;
@@ -822,7 +839,7 @@
   display: block;
   width: 100%;
   box-sizing: border-box;
-  margin: 0.4rem 0 0.2rem;
+  margin: 0.4rem 0 0.1rem;
   font: inherit;
   font-size: 0.9rem;
   padding: 0.45rem 0.6rem;
@@ -868,19 +885,52 @@
 }
 .foto-mini__tirar {
   position: absolute;
-  top: -0.4rem;
-  right: -0.4rem;
-  width: 1.25rem;
-  height: 1.25rem;
+  top: 0.1rem;
+  right: 0.1rem;
+  width: 1rem;
+  height: 1rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: var(--p-texto-2);
   color: var(--p-superficie);
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   line-height: 1;
   cursor: pointer;
 }
+/* Celular: a grade não cabe. Nome (com a foto) numa linha; os campos do grupo lado a lado na
+   de baixo, cada um com o rótulo pequeno em cima, já que o cabeçalho some; as ações por último. */
+@media (max-width: 560px) {
+  .opcoes__cabeca {
+    display: none;
+  }
+  .opcao__linha {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .opcao__name {
+    flex: 1 1 calc(100% - 3rem);
+  }
+  .opcao .nfield {
+    flex: 1 1 40%;
+    gap: 0.15rem;
+  }
+  .opcao .nfield > .sr-only {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    font-size: 0.7rem;
+    color: var(--p-texto-2);
+  }
+  .opcao__acoes {
+    margin-left: auto;
+  }
+}
+
 .foto {
   display: flex;
   align-items: center;

@@ -8,10 +8,10 @@ import {
   type ProductForm,
   type TemplateDTO,
 } from '@vanellis/shared';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { api, ApiError, type CategoriaPainel } from './api';
 import { FotoMiniatura, FotoUpload } from './FotoUpload';
-import { Adicionar, Icone, Remover, SetaSimples, Voltar } from './ListaAgrupada';
+import { Adicionar, Icone, LAPIS, Remover, SetaSimples, SetaVazia, Voltar } from './ListaAgrupada';
 import { avisarAoSair, podeSair } from './saida';
 
 const SAIR = 'Sair sem salvar? As mudanças serão perdidas.';
@@ -38,6 +38,7 @@ function NumField({
   suffix,
   integer = false,
   placeholder,
+  compacto = false,
 }: {
   label: string;
   value: number | null;
@@ -46,6 +47,8 @@ function NumField({
   suffix?: string;
   integer?: boolean;
   placeholder?: string;
+  /** Na linha da opção (RF90): o rótulo fica no cabeçalho do grupo e só os leitores de tela o leem aqui. */
+  compacto?: boolean;
 }) {
   const [text, setText] = useState(showNum(value, digits));
   // Reflete mudanças de fora (carregar, modelo) sem atrapalhar a digitação: só reescreve o campo
@@ -58,12 +61,12 @@ function NumField({
   }
   return (
     <label className="nfield">
-      <span>{label}</span>
+      <span className={compacto ? 'sr-only' : undefined}>{label}</span>
       <span className="nfield__box">
         <input
           inputMode={integer ? 'numeric' : 'decimal'}
           value={text}
-          placeholder={placeholder}
+          placeholder={placeholder ?? (compacto ? label : undefined)}
           onChange={(e) => {
             setText(e.target.value);
             const n = parseNum(e.target.value);
@@ -116,6 +119,25 @@ function resumoGrupo(g: GroupForm, kg: boolean): string {
 }
 
 const LINHAS = 'M5 7h14M5 12h14M5 17h9';
+
+/** Rótulos dos campos que cada opção do grupo tem, na ordem da linha (RF90). */
+function camposDaOpcao(g: GroupForm, kg: boolean): string[] {
+  return [
+    g.priceMode && (g.priceMode === 'add' ? 'Soma' : kg ? 'Preço/kg' : 'Preço'),
+    g.hasWeight && kg && 'Peso mín.',
+    g.hasWeight && kg && 'Peso máx.',
+    g.hasPdv && !kg && 'PDV',
+  ].filter((x): x is string => Boolean(x));
+}
+
+/**
+ * Colunas da grade da linha da opção: foto (se o grupo troca a foto), nome, os campos e as ações.
+ * A mesma grade vale para o cabeçalho, então os rótulos ficam em cima de cada campo (RF90).
+ */
+function colunasDaOpcao(g: GroupForm, kg: boolean): CSSProperties {
+  const colunas = [g.controlsImage && '2.5rem', 'minmax(6rem, 1fr)', ...camposDaOpcao(g, kg).map(() => '6.5rem'), 'auto'];
+  return { '--opcao-colunas': colunas.filter(Boolean).join(' ') } as CSSProperties;
+}
 
 // ---------- escolha do modelo (produto novo) ----------
 
@@ -562,7 +584,7 @@ export function ProdutoEditor({
                       onClick={() => set({ groups: moveItem(form.groups, gi, -1) })}
                     />
                   ) : (
-                    <span className="seta-simples" aria-hidden="true" />
+                    <SetaVazia />
                   )}
                   {gi < form.groups.length - 1 ? (
                     <SetaSimples
@@ -571,7 +593,7 @@ export function ProdutoEditor({
                       onClick={() => set({ groups: moveItem(form.groups, gi, 1) })}
                     />
                   ) : (
-                    <span className="seta-simples" aria-hidden="true" />
+                    <SetaVazia />
                   )}
                 </span>
                 <Remover
@@ -601,15 +623,8 @@ export function ProdutoEditor({
                 }
               >
                 <span>{resumoGrupo(g, kg)}</span>
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                  <path
-                    d={aberto ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                {/* O mesmo lápis da lista de produtos: o padrão de "editar" no painel (RF90). */}
+                <Icone d={LAPIS} />
               </button>
               {aberto && (
                 <div className="grupo__traits" id={`g-${gi}-ajustes`}>
@@ -674,7 +689,19 @@ export function ProdutoEditor({
                 </div>
               )}
 
-              <ul className="opcoes">
+              {/* A linha da opção é uma grade: foto, nome, campos do grupo e ações, alinhados entre
+                  as opções; os rótulos dos campos ficam uma vez só, no cabeçalho (RF90). */}
+              {camposDaOpcao(g, kg).length > 0 && g.options.length > 0 && (
+                <div className="opcoes__cabeca" aria-hidden="true" style={colunasDaOpcao(g, kg)}>
+                  {g.controlsImage && <span />}
+                  <span />
+                  {camposDaOpcao(g, kg).map((c) => (
+                    <span key={c}>{c}</span>
+                  ))}
+                  <span />
+                </div>
+              )}
+              <ul className="opcoes" style={colunasDaOpcao(g, kg)}>
                 {g.options.map((o, oi) => {
                   const chaveOpcao = o.id ? `o${o.id}` : `${chave}-${oi}`;
                   const comDescricao = o.description !== null || descricoesAbertas.has(chaveOpcao);
@@ -700,6 +727,7 @@ export function ProdutoEditor({
                         />
                         {g.priceMode && (
                           <NumField
+                            compacto
                             label={g.priceMode === 'add' ? 'Soma' : kg ? 'Preço/kg' : 'Preço'}
                             suffix="R$"
                             value={o.price}
@@ -709,6 +737,7 @@ export function ProdutoEditor({
                         {g.hasWeight && kg && (
                           <>
                             <NumField
+                              compacto
                               label="Peso mín."
                               suffix="kg"
                               digits={3}
@@ -716,6 +745,7 @@ export function ProdutoEditor({
                               onChange={(v) => setOption(gi, oi, { weightMinKg: v })}
                             />
                             <NumField
+                              compacto
                               label="Peso máx."
                               suffix="kg"
                               digits={3}
@@ -726,9 +756,10 @@ export function ProdutoEditor({
                         )}
                         {g.hasPdv && !kg && (
                           <label className="nfield">
-                            <span>PDV</span>
+                            <span className="sr-only">PDV</span>
                             <input
                               maxLength={20}
+                              placeholder="PDV"
                               value={o.pdvCode ?? ''}
                               onChange={(e) => setOption(gi, oi, { pdvCode: e.target.value || null })}
                             />
@@ -771,7 +802,7 @@ export function ProdutoEditor({
                               onClick={() => setGroup(gi, { options: moveItem(g.options, oi, -1) })}
                             />
                           ) : (
-                            <span className="seta-simples" aria-hidden="true" />
+                            <SetaVazia />
                           )}
                           {oi < g.options.length - 1 ? (
                             <SetaSimples
@@ -780,7 +811,7 @@ export function ProdutoEditor({
                               onClick={() => setGroup(gi, { options: moveItem(g.options, oi, 1) })}
                             />
                           ) : (
-                            <span className="seta-simples" aria-hidden="true" />
+                            <SetaVazia />
                           )}
                           <Remover
                             acao="Remover opção"

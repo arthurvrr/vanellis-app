@@ -2,7 +2,7 @@ import { formatDates, sectionNameProblem, shortDate, specialMenuProblem, type Un
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type CategoriaPainel, type ProdutoLista } from './api';
 import { FotoUpload } from './FotoUpload';
-import { Icone, SetaSimples } from './ListaAgrupada';
+import { Icone, LAPIS, SetaSimples, SetaVazia } from './ListaAgrupada';
 import { ProdutoEditor } from './ProdutoEditor';
 
 // Tela Produtos do painel, parte 1 (etapa 3): lista de produtos (RF15, RF53, RF54, RN41) e
@@ -277,7 +277,6 @@ function ListaProdutos({
   );
 }
 
-const LAPIS = 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z';
 
 /** As linhas de um bloco da lista: um cardápio, ou uma seção dele (RF89). */
 function LinhasProdutos({
@@ -320,7 +319,7 @@ function LinhasProdutos({
                     onClick={() => act(() => api.moveProduto(p.id, 'subir', categoryId), setProdutos)}
                   />
                 ) : (
-                  <span className="seta-simples" aria-hidden="true" />
+                  <SetaVazia />
                 )}
                 {pos < lista.length - 1 ? (
                   <SetaSimples
@@ -329,7 +328,7 @@ function LinhasProdutos({
                     onClick={() => act(() => api.moveProduto(p.id, 'descer', categoryId), setProdutos)}
                   />
                 ) : (
-                  <span className="seta-simples" aria-hidden="true" />
+                  <SetaVazia />
                 )}
               </span>
             )

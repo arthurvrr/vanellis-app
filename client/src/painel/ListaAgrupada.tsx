@@ -4,6 +4,12 @@ import type { ReactNode } from 'react';
 // RF87): grupos com título e linhas que levam à tela de cada seção, e o botão de voltar dessas
 // telas. Usada em Configurações e, depois, na Agenda.
 
+/** Lápis de editar: abre a edição de algo (RF89, RF90). Um desenho só, para criar o hábito. */
+export const LAPIS = 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z';
+
+/** Lugar de uma seta que não existe (primeiro e último da lista): ocupa o espaço, mas não é clicável. */
+export const SetaVazia = () => <span className="seta-vazia" aria-hidden="true" />;
+
 /** Ícone de traço, no mesmo desenho dos ícones da barra lateral. */
 export const Icone = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
