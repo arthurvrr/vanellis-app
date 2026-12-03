@@ -2346,23 +2346,23 @@ button.prow__editar {
   display: inline-grid;
   place-items: center;
   /* Mais estreito que alto: o círculo fica perto do texto, e a altura mantém o alvo de toque. */
-  width: 2.25rem;
+  width: 1.75rem;
   height: 2.75rem;
   padding: 0;
   border: 0;
   background: none;
   color: var(--p-texto-2);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 0.65rem;
   font-weight: 700;
   cursor: help;
 }
 .ajuda__botao::before {
   content: '';
   position: absolute;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 1.5px solid currentColor;
+  width: 1rem;
+  height: 1rem;
+  border: 1.25px solid currentColor;
   border-radius: 50%;
   pointer-events: none;
 }

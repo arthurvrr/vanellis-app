@@ -70,10 +70,11 @@ test('C202: criar, editar com seções e excluir, cada coisa na tela da categori
     await page.mouse.move(0, 0);
     await expect(explicacao).toBeHidden();
 
-    // O ícone é grande o bastante para ver e fica colado ao texto do interruptor.
+    // O ícone é pequeno e discreto, e fica colado ao texto do interruptor.
     const icone = conteudo(page).getByRole('button', { name: 'Sobre: Cardápio especial' });
     const circulo = await icone.evaluate((e) => parseFloat(getComputedStyle(e, '::before').width));
-    expect(circulo).toBeGreaterThanOrEqual(22);
+    expect(circulo).toBeGreaterThanOrEqual(14);
+    expect(circulo).toBeLessThanOrEqual(17);
     const rotulo = (await conteudo(page).locator('.check-ajuda .check').first().boundingBox())!;
     const doIcone = (await icone.boundingBox())!;
     const inicioDoCirculo = doIcone.x + (doIcone.width - circulo) / 2;
