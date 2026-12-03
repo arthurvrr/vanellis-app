@@ -9,7 +9,7 @@ import {
 } from '@vanellis/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
-import { Voltar } from './ListaAgrupada';
+import { Ajuda, Icone, LAPIS, Voltar } from './ListaAgrupada';
 import { avisarAoSair } from './saida';
 
 // Tela Preços (etapa 4: RF31; cenários C62–C66). Todos os preços numa lista, editáveis na
@@ -41,6 +41,8 @@ export function Precos({ onAuthError }: { onAuthError: (e: unknown) => boolean }
   const [cats, setCats] = useState<PrecoCategoriaDTO[] | null>(null);
   const [edits, setEdits] = useState<Partial<Record<Chave, string>>>({});
   const [busca, setBusca] = useState('');
+  // Filtro de cardápio (RF94): 'todos' ou o id de um cardápio.
+  const [filtro, setFiltro] = useState<number | 'todos'>('todos');
   const [msg, setMsg] = useState<Msg>(null);
   const [salvando, setSalvando] = useState(false);
 
@@ -111,11 +113,13 @@ export function Precos({ onAuthError }: { onAuthError: (e: unknown) => boolean }
   return (
     <section className="painel__page precos" aria-labelledby="precos-title">
       <Voltar href="#produtos" para="Produtos" />
-      <h2 id="precos-title">Preços</h2>
-      <p className="field__help precos__ajuda">
-        Reajuste os valores e salve tudo de uma vez. Para mudar as opções de um produto, ou se uma opção troca ou soma
-        o preço, use o cadastro do produto.
-      </p>
+      <div className="check-ajuda">
+        <h2 id="precos-title">Preços</h2>
+        <Ajuda sobre="Preços">
+          Reajuste os valores e salve tudo de uma vez. Para mudar as opções de um produto, ou se uma opção troca ou soma
+          o preço, use o lápis e edite o produto.
+        </Ajuda>
+      </div>
       {msg && (
         <p className={msg.ok ? 'form-ok agenda__msg' : 'field__error agenda__msg'} role={msg.ok ? 'status' : 'alert'}>
           {msg.text}
@@ -123,6 +127,21 @@ export function Precos({ onAuthError }: { onAuthError: (e: unknown) => boolean }
       )}
 
       <div className="toolbar">
+        <div className="field">
+          <label htmlFor="precos-cat">Cardápio</label>
+          <select
+            id="precos-cat"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value === 'todos' ? 'todos' : Number(e.target.value))}
+          >
+            <option value="todos">Todos</option>
+            {cats.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="field precos__busca">
           <label htmlFor="precos-busca">Buscar produto</label>
           <input
@@ -136,11 +155,18 @@ export function Precos({ onAuthError }: { onAuthError: (e: unknown) => boolean }
       </div>
 
       {cats.map((c) => {
+        if (filtro !== 'todos' && c.id !== filtro) return null;
         const produtos = c.produtos.filter((p) => casaBusca(p.name, busca));
         if (!produtos.length) return null;
         return (
           <section key={c.id} className="plist" aria-labelledby={`precos-cat-${c.id}`}>
-            <h3 id={`precos-cat-${c.id}`}>{c.name}</h3>
+            <div className="plist__cabeca">
+              <h3 id={`precos-cat-${c.id}`}>{c.name}</h3>
+              <span className="plist__conta">
+                {produtos.length} {produtos.length === 1 ? 'produto' : 'produtos'}
+              </span>
+            </div>
+            <div className="plist__bloco">
             <ul className="precos__lista">
               {produtos.map((p) => (
                 <li key={p.id} className={p.available ? 'preco-prod' : 'preco-prod preco-prod--off'}>
@@ -148,9 +174,6 @@ export function Precos({ onAuthError }: { onAuthError: (e: unknown) => boolean }
                     <div className="preco-row__nome">
                       <strong>{p.name}</strong>
                       {!p.available && <span className="tag">Indisponível</span>}
-                      <a className="preco-row__editar" href={`#produto/${p.id}`}>
-                        cadastro
-                      </a>
                     </div>
                     {p.price !== null ? (
                       <CampoPreco
@@ -165,6 +188,10 @@ export function Precos({ onAuthError }: { onAuthError: (e: unknown) => boolean }
                     ) : (
                       <span className="preco-row__nota">Preço pelas opções</span>
                     )}
+                    {/* O mesmo lápis da Lista de produtos: abre o editor do produto (RF94). */}
+                    <a className="prow__editar" href={`#produto/${p.id}`} aria-label={`Editar ${p.name}`} title="Editar">
+                      <Icone d={LAPIS} />
+                    </a>
                   </div>
                   {p.options.length > 0 && (
                     <ul className="preco-opcoes">
@@ -193,6 +220,7 @@ export function Precos({ onAuthError }: { onAuthError: (e: unknown) => boolean }
                 </li>
               ))}
             </ul>
+            </div>
           </section>
         );
       })}
