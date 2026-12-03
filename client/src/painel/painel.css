@@ -2473,3 +2473,62 @@ button.prow__editar {
 .especial__datas .remover {
   margin: -0.5rem -0.5rem -0.5rem -0.25rem;
 }
+
+/* Novo produto (RF94): só a escolha do modelo, na largura das outras telas. */
+.modelos-pagina {
+  max-width: 56rem;
+}
+.modelos__ajuda {
+  margin: 0 0 1rem;
+}
+/* Cada modelo é tocável: a seta, como nas linhas das listas. */
+.modelo {
+  position: relative;
+  padding-right: 2.25rem;
+}
+.modelo::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-top: 2px solid var(--p-texto-2);
+  border-right: 2px solid var(--p-texto-2);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+/* Preços em blocos por cardápio (RF94), como a Lista de produtos. */
+.plist__bloco .precos__lista {
+  display: block;
+  margin: 0;
+}
+.plist__bloco .preco-prod {
+  padding: 0.5rem 0.9rem;
+  border-radius: 0;
+  background: none;
+}
+.plist__bloco .preco-prod + .preco-prod {
+  border-top: 1px solid var(--p-borda);
+}
+.plist__bloco .preco-row {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.plist__bloco .preco-row .prow__editar {
+  margin-right: -0.5rem;
+}
+/* As opções não têm lápis: o espaço dele (e o vão antes dele) mantém os campos alinhados. */
+.plist__bloco .preco-row--opcao {
+  padding-right: 3.25rem;
+}
+/* Busca e cardápio na mesma altura. */
+.precos .toolbar select,
+.precos__busca input {
+  box-sizing: border-box;
+  height: 2.6rem;
+  min-height: 0;
+}
+.precos .check-ajuda h2 {
+  margin: 0;
+}

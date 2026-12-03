@@ -148,16 +148,12 @@ function colunasDaOpcao(g: GroupForm, kg: boolean): CSSProperties {
 // ---------- escolha do modelo (produto novo) ----------
 
 function EscolheModelo({
-  categorias,
   onPick,
 }: {
-  categorias: CategoriaPainel[];
-  /** `categoryId` null = sem cardápio por enquanto (RF64). */
-  onPick: (t: TemplateDTO, categoryId: number | null) => void;
+  /** Os cardápios do produto são escolhidos no editor (RF94): o produto começa sem cardápio. */
+  onPick: (t: TemplateDTO) => void;
 }) {
   const [modelos, setModelos] = useState<TemplateDTO[] | null>(null);
-  // '' = sem cardápio por enquanto: o produto fica fora do site até ser vinculado.
-  const [cat, setCat] = useState<number | ''>(categorias[0]?.id ?? '');
   useEffect(() => {
     api
       .modelos()
@@ -165,26 +161,15 @@ function EscolheModelo({
       .catch(() => setModelos([]));
   }, []);
   return (
-    <section className="painel__page editor">
+    <section className="painel__page modelos-pagina" aria-labelledby="novo-title">
       <Voltar href="#produtos" para="Produtos" />
-      <h2>Novo produto</h2>
-      <div className="field">
-        <label htmlFor="novo-cat">Cardápio</label>
-        <select id="novo-cat" value={cat} onChange={(e) => setCat(e.target.value === '' ? '' : Number(e.target.value))}>
-          {categorias.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-          <option value="">Sem cardápio por enquanto (fora do site)</option>
-        </select>
-      </div>
-      <p className="field__help">
+      <h2 id="novo-title">Novo produto</h2>
+      <p className="field__help modelos__ajuda">
         Escolha o modelo mais parecido: os grupos de opção já vêm montados e dá para ajustar depois.
       </p>
       <div className="modelos">
         {(modelos ?? []).map((m) => (
-          <button key={m.id} type="button" className="modelo" onClick={() => onPick(m, cat === '' ? null : cat)}>
+          <button key={m.id} type="button" className="modelo" onClick={() => onPick(m)}>
             <strong>{m.name}</strong>
             <span className="tag">{m.saleUnit === 'KG' ? 'Por quilo' : 'Por unidade'}</span>
             <span className="modelo__groups">
@@ -266,9 +251,9 @@ export function ProdutoEditor({
   if (produtoId === null && !form) {
     return (
       <EscolheModelo
-        categorias={categorias}
-        onPick={(t, categoryId) => {
-          const f = productFromTemplate(t, categoryId);
+        onPick={(t) => {
+          // Sem cardápio por enquanto (RF64, RF94): o operador escolhe no editor.
+          const f = productFromTemplate(t, null);
           setForm(f);
           setInicial('');
         }}
