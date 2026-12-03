@@ -2,12 +2,14 @@ import {
   overdueText,
   shortDate,
   REMINDERS,
+  type AvisoDTO,
   type AvisosDTO,
   type ReminderKind,
   type ReminderWithStatus,
 } from '@vanellis/shared';
 import { useEffect, useState } from 'react';
 import { api, type Status } from './api';
+import { Ajuda, Grupo, Linha } from './ListaAgrupada';
 
 interface Props {
   onAuthError: (e: unknown) => boolean;
@@ -53,96 +55,97 @@ export function Inicio({ avisos, onMudou, onAuthError }: InicioProps) {
   if (!status) return <p className="status">{erro ?? 'Carregando…'}</p>;
 
   return (
-    <section className="painel__page" aria-labelledby="inicio-title">
+    <section className="painel__page inicio" aria-labelledby="inicio-title">
       <h2 id="inicio-title">Início</h2>
-      <Lembretes onAuthError={onAuthError} />
-
-      <ResumoAvisos avisos={avisos} />
       {erro && (
         <p className="field__error" role="alert">
           {erro}
         </p>
       )}
 
-      {/* Pausar pedidos (RF24) e ocultar preços (RF39) como nos Ajustes do iPhone (RF82). */}
-      <div className="ajustes">
-        <div className="ajuste">
-          <label className="ajuste__linha">
-            <span className="ajuste__titulo">Pausar pedidos</span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="interruptor"
-              checked={status.ordersPaused}
-              disabled={salvando !== null}
-              onChange={() => toggle('ordersPaused')}
-            />
-          </label>
-          <p className="field__help">
-            Pausado, o cliente vê o cardápio mas não consegue enviar pedidos. Use em feriados ou quando a produção lotar.
-          </p>
-        </div>
-        <div className="ajuste">
-          <label className="ajuste__linha">
-            <span className="ajuste__titulo">Ocultar preços</span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="interruptor"
-              checked={status.pricesHidden}
-              disabled={salvando !== null}
-              onChange={() => toggle('pricesHidden')}
-            />
-          </label>
-          <p className="field__help">
-            Ocultos, o site não mostra nenhum valor, nem na mensagem do pedido. Use enquanto os preços estiverem
-            desatualizados.
-          </p>
-        </div>
-      </div>
+      {/* Pausar pedidos (RF24) e ocultar preços (RF39) primeiro: é o que se usa no dia a dia (RF95). */}
+      <Grupo id="loja" titulo="Loja">
+        <Chave
+          nome="Pausar pedidos"
+          ajuda="Pausado, o cliente vê o cardápio mas não consegue enviar pedidos. Use em feriados ou quando a produção lotar."
+          efeito="Pedidos pausados no site"
+          ligado={status.ordersPaused}
+          ocupado={salvando !== null}
+          onChange={() => toggle('ordersPaused')}
+        />
+        <Chave
+          nome="Ocultar preços"
+          ajuda="Ocultos, o site não mostra nenhum valor, nem na mensagem do pedido. Use enquanto os preços estiverem desatualizados."
+          efeito="Preços ocultos no site"
+          ligado={status.pricesHidden}
+          ocupado={salvando !== null}
+          onChange={() => toggle('pricesHidden')}
+        />
+      </Grupo>
+
+      <Pendencias avisos={avisos} onAuthError={onAuthError} />
     </section>
   );
 }
 
-/** Quantos avisos o Início mostra; o resto fica na tela Avisos. */
-const NO_RESUMO = 3;
+/** Uma linha com interruptor (RF95): a explicação no "?" e, ligado, o efeito no site escrito. */
+function Chave({
+  nome,
+  ajuda,
+  efeito,
+  ligado,
+  ocupado,
+  onChange,
+}: {
+  nome: string;
+  ajuda: string;
+  efeito: string;
+  ligado: boolean;
+  ocupado: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <li>
+      <div className="linha linha--chave">
+        <span className="linha__nome">
+          <span className="check-ajuda">
+            {nome}
+            <Ajuda sobre={nome}>{ajuda}</Ajuda>
+          </span>
+          {ligado && <span className="linha__efeito">{efeito}</span>}
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          className="interruptor"
+          aria-label={nome}
+          checked={ligado}
+          disabled={ocupado}
+          onChange={onChange}
+        />
+      </div>
+    </li>
+  );
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** "1 problema de sistema · 2 pedem ação · 1 informação" (RF95). */
+function resumoDosAvisos(avisos: AvisosDTO): string {
+  const conta = (g: AvisoDTO['gravidade']) => avisos.agora.filter((a) => a.gravidade === g).length;
+  const partes = [
+    conta('vermelho') && plural(conta('vermelho'), 'problema de sistema', 'problemas de sistema'),
+    conta('amarelo') && plural(conta('amarelo'), 'pede ação', 'pedem ação'),
+    conta('azul') && plural(conta('azul'), 'informação', 'informações'),
+  ].filter(Boolean);
+  return partes.length ? partes.join(' · ') : 'Nenhum';
+}
 
 /**
- * Os avisos mais importantes, com o atalho, e o link para a tela Avisos (RF66, C143). As revisões
- * vencidas ficam de fora: o bloco Revisões, logo abaixo, já mostra cada uma com o "revisado".
+ * Pendências (RF95): a linha Avisos, que leva à tela Avisos; a linha Revisões, que leva à
+ * frequência; e cada revisão vencida com o atalho e o "revisado" (RF36, C89–C91).
  */
-function ResumoAvisos({ avisos }: { avisos: AvisosDTO | null }) {
-  if (!avisos || avisos.sino.total === 0) return null;
-  const lista = avisos.agora.filter((a) => a.tipo !== 'revisao-vencida').slice(0, NO_RESUMO);
-  return (
-    <section className="resumo-avisos" aria-labelledby="resumo-avisos-title">
-      <h3 id="resumo-avisos-title">Avisos</h3>
-      {lista.length > 0 && (
-        <ul>
-          {lista.map((a) => (
-            <li key={a.chave} className={`aviso aviso--${a.gravidade}`}>
-              <div>
-                <strong>{a.titulo}</strong>
-                {a.detalhe && <p>{a.detalhe}</p>}
-              </div>
-              {a.acao && a.acao.href !== '#inicio' && (
-                <a className="switch__btn" href={a.acao.href}>
-                  {a.acao.rotulo}
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <a className="resumo-avisos__todos" href="#avisos">
-        Ver todos os avisos ({avisos.sino.total})
-      </a>
-    </section>
-  );
-}
-
-/** Lembretes de revisão: os vencidos com atalho e "revisado"; em dia, a próxima revisão. */
-function Lembretes({ onAuthError }: Props) {
+function Pendencias({ avisos, onAuthError }: { avisos: AvisosDTO | null; onAuthError: (e: unknown) => boolean }) {
   const [lista, setLista] = useState<ReminderWithStatus[] | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -155,11 +158,14 @@ function Lembretes({ onAuthError }: Props) {
       .catch((e: unknown) => onAuthError(e) || setErro(e instanceof Error ? e.message : String(e)));
   }, [onAuthError]);
 
-  if (!lista) return erro ? <p className="field__error">{erro}</p> : null;
-
   const info = (kind: ReminderKind) => REMINDERS.find((r) => r.kind === kind)!;
-  const vencidos = lista.filter((l) => l.status.due);
-  const proximo = [...lista].sort((a, b) => a.status.dueDate.localeCompare(b.status.dueDate))[0];
+  const vencidos = (lista ?? []).filter((l) => l.status.due);
+  const proximo = [...(lista ?? [])].sort((a, b) => a.status.dueDate.localeCompare(b.status.dueDate))[0];
+  const resumoRevisoes = vencidos.length
+    ? plural(vencidos.length, 'vencida', 'vencidas')
+    : proximo
+      ? `Tudo em dia · próxima em ${shortDate(proximo.status.dueDate)}`
+      : 'Tudo em dia';
 
   const revisar = async (l: ReminderWithStatus) => {
     setSalvando(l.kind);
@@ -176,50 +182,33 @@ function Lembretes({ onAuthError }: Props) {
   };
 
   return (
-    <section className="lembretes-inicio" aria-labelledby="lembretes-title">
-      <h3 id="lembretes-title">
-        Revisões{' '}
-        <a className="lembretes-inicio__config" href="#configuracoes/lembretes">
-          frequência
-        </a>
-      </h3>
-      {vencidos.length === 0 ? (
-        <p className="lembretes-inicio__ok">
-          Tudo em dia.
-          {proximo &&
-            ` Próxima: ${info(proximo.kind).label.toLowerCase()} em ${shortDate(proximo.status.dueDate)} (${overdueText(proximo.status)}).`}
-        </p>
-      ) : (
-        <ul className="lembretes-inicio__lista">
-          {vencidos.map((l) => {
-            const r = info(l.kind);
-            return (
-              <li key={l.kind} className="lembrete-vencido">
-                <div>
-                  <strong>{r.label}</strong>: revisão {overdueText(l.status)}
-                  <p className="field__help">
-                    {r.help}{' '}
-                    {l.lastReviewed ? `Última revisão em ${shortDate(l.lastReviewed)}.` : 'Ainda não revisado.'}
-                  </p>
-                </div>
-                <div className="lembrete-vencido__acoes">
-                  <a className="switch__btn" href={r.href}>
-                    Abrir {r.screen}
-                  </a>
-                  <button
-                    type="button"
-                    className="add"
-                    disabled={salvando !== null}
-                    onClick={() => revisar(l)}
-                  >
-                    Marquei como revisado
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+    <>
+      <Grupo id="pendencias" titulo="Pendências">
+        <Linha href="#avisos" icone={ICONES.avisos} nome="Avisos" valor={avisos ? resumoDosAvisos(avisos) : undefined} />
+        <Linha href="#configuracoes/lembretes" icone={ICONES.revisoes} nome="Revisões" valor={lista ? resumoRevisoes : undefined} />
+        {vencidos.map((l) => {
+          const r = info(l.kind);
+          return (
+            <li key={l.kind}>
+              <div className="linha linha--vencida">
+                <a className="linha__nome" href={r.href} title={`Abrir ${r.screen}`}>
+                  <strong>{r.label}</strong>
+                  <span className="linha__efeito">revisão {overdueText(l.status)}</span>
+                </a>
+                <button
+                  type="button"
+                  className="revisado"
+                  aria-label={`Marcar ${r.label} como revisado`}
+                  disabled={salvando !== null}
+                  onClick={() => revisar(l)}
+                >
+                  Revisado
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </Grupo>
       {ok && (
         <p className="form-ok" role="status">
           {ok}
@@ -230,6 +219,11 @@ function Lembretes({ onAuthError }: Props) {
           {erro}
         </p>
       )}
-    </section>
+    </>
   );
 }
+
+const ICONES = {
+  avisos: 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0',
+  revisoes: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
+};

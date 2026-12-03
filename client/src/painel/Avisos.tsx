@@ -1,6 +1,7 @@
 import { dataHora, type AvisoDTO, type AvisosDTO, type EventoDTO, type ReminderKind } from '@vanellis/shared';
 import { useState } from 'react';
 import { api } from './api';
+import { Ajuda, Icone } from './ListaAgrupada';
 
 interface Props {
   dados: AvisosDTO | null;
@@ -53,68 +54,95 @@ export function Avisos({ dados, onAtualizar, onRecarregar, onAuthError }: Props)
         </p>
       )}
 
-      <section aria-labelledby="avisos-agora">
-        <h3 id="avisos-agora">Agora</h3>
+      {/* Cada aviso é uma linha (RF95): gravidade, título, descrição e a seta para resolver. */}
+      <section className="lista-grupo" aria-labelledby="avisos-agora">
+        <p className="lista-grupo__titulo" id="avisos-agora">
+          Agora
+        </p>
         {dados.agora.length === 0 ? (
-          <p className="avisos__ok">
-            Tudo certo. {dados.proximaRevisao}
-          </p>
+          <p className="avisos__ok">Tudo certo. {dados.proximaRevisao}</p>
         ) : (
-          <ul className="avisos__lista">
-            {dados.agora.map((a) => (
-              <li key={a.chave} className={`aviso aviso--${a.gravidade}`}>
-                <div>
-                  <span className="aviso__cor">{COR[a.gravidade]}</span>
-                  <strong>{a.titulo}</strong>
-                  {a.detalhe && <p>{a.detalhe}</p>}
-                </div>
-                <div className="aviso__acoes">
-                  {a.acao && (
-                    <a className="switch__btn" href={a.acao.href}>
-                      {a.acao.rotulo}
+          <ul className="lista-grupo__linhas">
+            {dados.agora.map((a) => {
+              const conteudo = (
+                <>
+                  <IconeGravidade gravidade={a.gravidade} />
+                  <span className="aviso-linha__texto">
+                    <span className={`aviso-linha__gravidade aviso-linha__gravidade--${a.gravidade}`}>
+                      {COR[a.gravidade]}
+                    </span>
+                    <strong>{a.titulo}</strong>
+                    {a.detalhe && <span className="aviso-linha__detalhe">{a.detalhe}</span>}
+                  </span>
+                </>
+              );
+              return (
+                <li key={a.chave} className="aviso-linha">
+                  {a.acao ? (
+                    <a className="linha aviso-linha__corpo" href={a.acao.href} title={a.acao.rotulo}>
+                      {conteudo}
+                      <span className="sr-only">{a.acao.rotulo}</span>
+                      <SetaLinha />
                     </a>
+                  ) : (
+                    <div className="linha aviso-linha__corpo">{conteudo}</div>
                   )}
-                  {a.tipo === 'revisao-vencida' && (
-                    <button
-                      type="button"
-                      className="add"
-                      disabled={ocupado}
-                      onClick={() => revisado(a.chave.split(':')[1] as ReminderKind)}
-                    >
-                      Marquei como revisado
-                    </button>
+                  {(a.tipo === 'revisao-vencida' || pedeCiente(a.eventoId)) && (
+                    <span className="aviso-linha__acoes">
+                      {a.tipo === 'revisao-vencida' && (
+                        <button
+                          type="button"
+                          className="revisado"
+                          disabled={ocupado}
+                          onClick={() => revisado(a.chave.split(':')[1] as ReminderKind)}
+                        >
+                          Revisado
+                        </button>
+                      )}
+                      {pedeCiente(a.eventoId) && (
+                        <button type="button" className="revisado" disabled={ocupado} onClick={() => ciente(a.eventoId!)}>
+                          Ciente
+                        </button>
+                      )}
+                    </span>
                   )}
-                  {pedeCiente(a.eventoId) && (
-                    <button type="button" className="add" disabled={ocupado} onClick={() => ciente(a.eventoId!)}>
-                      Ciente
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
 
-      <section aria-labelledby="avisos-historico">
-        <h3 id="avisos-historico">Histórico</h3>
-        <p className="field__help">Problemas de sistema e ações na loja do último ano, do mais novo para o mais antigo.</p>
+      <section className="lista-grupo" aria-labelledby="avisos-historico">
+        <div className="check-ajuda lista-grupo__titulo-ajuda">
+          <p className="lista-grupo__titulo" id="avisos-historico">
+            Histórico
+          </p>
+          <Ajuda sobre="Histórico">Problemas de sistema e ações na loja do último ano, do mais novo para o mais antigo.</Ajuda>
+        </div>
         {dados.historico.length === 0 ? (
           <p className="avisos__ok">Nada registrado ainda.</p>
         ) : (
-          <ul className="avisos__historico">
+          <ul className="lista-grupo__linhas">
             {dados.historico.map((e) => (
-              <li key={e.id} className={e.pedeCiente && e.fim !== null ? 'registro registro--pendente' : 'registro'}>
-                <span>
-                  {e.titulo}
-                  {e.conta && ` por ${e.conta}`}
-                </span>
-                <span className="registro__quando">{quando(e)}</span>
+              <li key={e.id} className="aviso-linha">
+                <div className="linha aviso-linha__corpo">
+                  <IconeGravidade gravidade={e.gravidade as AvisoDTO['gravidade']} />
+                  <span className="aviso-linha__texto">
+                    <strong>
+                      {e.titulo}
+                      {e.conta && ` por ${e.conta}`}
+                    </strong>
+                    <span className="aviso-linha__detalhe">{quando(e)}</span>
+                  </span>
+                </div>
                 {/* O ativo tem o Ciente em Agora; aqui, só o que já se resolveu. */}
                 {e.pedeCiente && e.fim !== null && dados.podeMarcarCiente && (
-                  <button type="button" className="add" disabled={ocupado} onClick={() => ciente(e.id)}>
-                    Ciente
-                  </button>
+                  <span className="aviso-linha__acoes">
+                    <button type="button" className="revisado" disabled={ocupado} onClick={() => ciente(e.id)}>
+                      Ciente
+                    </button>
+                  </span>
                 )}
               </li>
             ))}
@@ -124,6 +152,27 @@ export function Avisos({ dados, onAtualizar, onRecarregar, onAuthError }: Props)
     </section>
   );
 }
+
+const ICONE: Record<AvisoDTO['gravidade'], string> = {
+  vermelho: 'M12 8v5M12 16h.01M8.5 3h7L21 8.5v7L15.5 21h-7L3 15.5v-7z',
+  amarelo: 'M12 9v4M12 17h.01M10.3 3.9L2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+  azul: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8h.01M11 12h1v4h1',
+};
+
+/** Ícone colorido pela gravidade; o nome dela vai escrito ao lado (não depende só da cor). */
+function IconeGravidade({ gravidade }: { gravidade: AvisoDTO['gravidade'] }) {
+  return (
+    <span className={`aviso-linha__icone aviso-linha__icone--${gravidade in ICONE ? gravidade : 'azul'}`}>
+      <Icone d={ICONE[gravidade] ?? ICONE.azul} />
+    </span>
+  );
+}
+
+const SetaLinha = () => (
+  <svg className="linha__seta" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+    <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
 
 /** "27/11 14:10 → 27/11 17:30", "desde 27/11 06:00, em aberto", "27/11 09:00 · visto por arthur". */
 function quando(e: EventoDTO): string {
