@@ -501,7 +501,14 @@ function CamposEspecial({ value, onChange }: { value: Especial; onChange: (v: Es
     <div className="especial">
       <div className="especial__linha">
         <div className="field">
-          <label htmlFor="esp-de">Aparece no site de</label>
+          <div className="check-ajuda">
+            <label htmlFor="esp-de">Aparece no site de</label>
+            <Ajuda sobre="Aparece no site de">
+              Não há data de fim: o cardápio sai do site sozinho quando nenhuma data de retirada aceita mais pedidos.
+              Numa data especial, vale o prazo dela (Agenda &gt; Datas especiais); num dia normal, vale a antecedência dos
+              itens.
+            </Ajuda>
+          </div>
           <input
             id="esp-de"
             type="date"
@@ -510,49 +517,60 @@ function CamposEspecial({ value, onChange }: { value: Especial; onChange: (v: Es
           />
         </div>
       </div>
-      <p className="field__help">
-        Não há data de fim: o cardápio sai do site sozinho quando nenhuma data de retirada aceita mais pedidos. Numa
-        data especial, vale o prazo dela (Agenda &gt; Datas especiais); num dia normal, vale a antecedência dos itens.
-      </p>
       <div className="field">
-        <label htmlFor="esp-data">Datas de retirada (os produtos só podem ser retirados nelas)</label>
-        <div className="especial__linha">
+        <div className="check-ajuda">
+          <label htmlFor="esp-data">Datas de retirada</label>
+          <Ajuda sobre="Datas de retirada">
+            Os produtos só podem ser retirados nelas. Se a data de retirada é uma data especial da Agenda (como 24/12), o
+            cliente escolhe só o dia. Itens do cardápio regular no mesmo pedido vêm junto nessa data.
+          </Ajuda>
+        </div>
+        <div className="especial__linha especial__linha--meio">
           <input id="esp-data" type="date" value={nova} onChange={(e) => setNova(e.target.value)} />
-          <button type="button" className="switch__btn" onClick={incluir} disabled={!nova}>
-            Incluir data
-          </button>
+          <Adicionar rotulo="Incluir data" titulo="Incluir data" onClick={incluir} />
         </div>
         {value.pickupDates.length > 0 && (
           <ul className="especial__datas">
             {value.pickupDates.map((d) => (
               <li key={d}>
                 {shortDate(d)}/{d.slice(0, 4)}
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={`Tirar a data ${shortDate(d)}`}
+                <Remover
+                  acao="Tirar a data"
+                  rotulo={shortDate(d)}
                   onClick={() => onChange({ ...value, pickupDates: value.pickupDates.filter((x) => x !== d) })}
-                >
-                  ×
-                </button>
+                />
               </li>
             ))}
           </ul>
         )}
       </div>
-      <p className="field__help">
-        Se a data de retirada é uma data especial da Agenda (como 24/12), o cliente escolhe só o dia. Itens do cardápio
-        regular no mesmo pedido vêm junto nessa data.
-      </p>
     </div>
   );
 }
 
-/** Resumo da categoria na lista (RF93): produtos e seções. */
+/**
+ * Situação curta do cardápio especial na lista (RF93): as datas e os prazos ficam na tela da
+ * categoria. `aviso` = pede atenção (oculto ou encerrado) e vira um selo.
+ */
+function situacaoCurta(c: CategoriaPainel): { texto: string; aviso: boolean } {
+  switch (c.specialState) {
+    case 'oculto':
+      return { texto: 'Especial oculto', aviso: true };
+    case 'encerrado':
+      return { texto: 'Especial encerrado', aviso: true };
+    case 'em-breve':
+      return { texto: `Especial, aparece em ${shortDate(c.special!.visibleFrom)}`, aviso: false };
+    default:
+      return { texto: c.specialEnd ? `Especial, no site até ${ate(c.specialEnd)}` : 'Especial, no site', aviso: false };
+  }
+}
+
+/** Resumo da categoria na lista (RF93): produtos, seções e a situação curta do especial. */
 function resumoCategoria(c: CategoriaPainel): string {
   const partes = [quantos(c.productCount, 'produto', 'produtos')];
   if (c.sections.length) partes.push(quantos(c.sections.length, 'seção', 'seções'));
   if (c.productCount === 0) partes.push('não aparece no site');
+  if (c.special && !situacaoCurta(c).aviso) partes.push(situacaoCurta(c).texto);
   return partes.join(' · ');
 }
 
@@ -601,13 +619,9 @@ function ListaCategorias({
                 <div className="prow__info">
                   <strong>{c.name}</strong>
                   <span className="prow__desc">{resumoCategoria(c)}</span>
-                  {(c.special || c.specialWarnings.length > 0) && (
+                  {((c.special && situacaoCurta(c).aviso) || c.specialWarnings.length > 0) && (
                     <span className="prow__tags">
-                      {c.special && (
-                        <span className={situacaoEspecial(c).aviso ? 'tag tag--warn' : 'tag tag--especial'}>
-                          ★ Especial · {situacaoEspecial(c).texto}
-                        </span>
-                      )}
+                      {c.special && situacaoCurta(c).aviso && <span className="tag tag--warn">{situacaoCurta(c).texto}</span>}
                       {c.specialWarnings.map((w) => (
                         <span key={w} className="tag tag--warn">
                           {w}
@@ -792,6 +806,7 @@ function EditorCategoria({
           {/* Ocultar um cardápio especial vale na hora, sem salvar (RF17). */}
           {categoria?.special && (
             <>
+              <div className="check-ajuda">
               <label className="check">
                 <input
                   type="checkbox"
@@ -808,7 +823,9 @@ function EditorCategoria({
                 />
                 Mostrar no site
               </label>
-              <p className="field__help">{situacaoEspecial(categoria).texto}. Vale na hora, sem salvar.</p>
+              {/* A situação muda com o interruptor; vale na hora, sem salvar. */}
+              <Ajuda sobre="Mostrar no site">{situacaoEspecial(categoria).texto}. Vale na hora, sem salvar.</Ajuda>
+              </div>
             </>
           )}
         </div>
