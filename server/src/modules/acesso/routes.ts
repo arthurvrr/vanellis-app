@@ -30,6 +30,8 @@ const passwordBody = z.object({
     .string()
     .min(MIN_PASSWORD_LENGTH, `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres`)
     .max(200),
+  // Senha de quem está trocando (RN92): sem ela, um painel esquecido aberto bastaria.
+  senhaAtual: z.string().max(200).default(''),
 });
 
 const toDTO = (u: SessionUser) => ({ usuario: u.username, papel: u.role });
@@ -85,13 +87,30 @@ export function acessoRouter(db: DB) {
     res.json(toDTO(res.locals.user as SessionUser));
   });
 
-  // Superusuário redefine a senha do operador e encerra as sessões dele (RN54, C6).
+  // Superusuário redefine a senha do operador e encerra as sessões dele (RN54, C6), confirmando
+  // com a própria senha (RN92, C197).
   router.put('/operador/senha', requireUser(db, 'admin'), async (req, res) => {
     const parsed = passwordBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Senha inválida' });
       return;
     }
+    const admin = res.locals.user as SessionUser;
+    const ip = req.ip ?? '';
+    // Mesmo limite do login (G07): adivinhar a senha aqui conta junto com as tentativas de entrar.
+    const wait = lockedMinutes(ip, admin.username);
+    if (wait) {
+      res.status(429).json({ error: `Muitas tentativas erradas. Tente de novo em ${wait} min.` });
+      return;
+    }
+    const [atual] = await db.select().from(appUser).where(eq(appUser.id, admin.id)).limit(1);
+    if (!atual || !(await verifyPassword(parsed.data.senhaAtual, atual.passwordHash))) {
+      registerFailure(ip, admin.username);
+      // 403, e não 401: o painel trata 401 como sessão encerrada e mandaria para o login.
+      res.status(403).json({ error: 'Senha atual incorreta' });
+      return;
+    }
+    registerSuccess(ip, admin.username);
     const [operador] = await db.select().from(appUser).where(eq(appUser.role, 'operador')).limit(1);
     if (!operador) {
       res.status(404).json({ error: 'Conta de operador não cadastrada (use npm run usuario:senha)' });

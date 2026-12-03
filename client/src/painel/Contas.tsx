@@ -3,8 +3,10 @@ import { api } from './api';
 
 const MIN = 8;
 
-// Ação exclusiva do superusuário (RN54, cenário C6): nova senha para o operador.
+// Ação exclusiva do superusuário (RN54, cenário C6): nova senha para o operador, confirmada com
+// a senha do próprio superusuário (RN92, C197).
 export function Contas({ onAuthError }: { onAuthError: (e: unknown) => boolean }) {
+  const [atual, setAtual] = useState('');
   const [senha, setSenha] = useState('');
   const [repetir, setRepetir] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -12,15 +14,17 @@ export function Contas({ onAuthError }: { onAuthError: (e: unknown) => boolean }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!atual) return setMsg({ ok: false, text: 'Informe a sua senha atual para confirmar.' });
     if (senha.length < MIN) return setMsg({ ok: false, text: `A senha precisa ter pelo menos ${MIN} caracteres.` });
     if (senha !== repetir) return setMsg({ ok: false, text: 'As senhas não conferem.' });
     setEnviando(true);
     try {
-      const { usuario } = await api.senhaOperador(senha);
+      const { usuario } = await api.senhaOperador(senha, atual);
       setMsg({
         ok: true,
         text: `Senha de "${usuario}" trocada. Quem estava no painel com essa conta precisa entrar de novo.`,
       });
+      setAtual('');
       setSenha('');
       setRepetir('');
     } catch (err) {
@@ -40,7 +44,18 @@ export function Contas({ onAuthError }: { onAuthError: (e: unknown) => boolean }
           da conta do operador são encerradas.
         </p>
         <div className="field">
-          <label htmlFor="nova">Nova senha</label>
+          <label htmlFor="atual">Sua senha atual</label>
+          <input
+            id="atual"
+            type="password"
+            autoComplete="current-password"
+            value={atual}
+            onChange={(e) => setAtual(e.target.value)}
+          />
+          <p className="field__help">A senha com que você entrou como superusuário, para confirmar que é você.</p>
+        </div>
+        <div className="field">
+          <label htmlFor="nova">Nova senha do operador</label>
           <input
             id="nova"
             type="password"
