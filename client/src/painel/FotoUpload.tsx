@@ -29,13 +29,16 @@ export function useEnvioFoto(
   return { enviando, enviar };
 }
 
+/**
+ * Foto do produto ou capa da categoria (RF90, RF93): a mesma miniatura das opções, maior. Tocar
+ * nela envia ou troca a foto; o × pequeno tira a foto. `label` nomeia o envio (ex.: "Foto de capa").
+ */
 export function FotoUpload({
   value,
   onChange,
   onError,
   onBusy,
   label = 'Foto',
-  compact = false,
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
@@ -43,37 +46,19 @@ export function FotoUpload({
   /** Avisa a tela enquanto a foto está sendo enviada. */
   onBusy?: (busy: boolean) => void;
   label?: string;
-  compact?: boolean;
 }) {
-  const { enviando, enviar } = useEnvioFoto(onChange, onError, onBusy);
   return (
-    <div className={compact ? 'foto foto--compact' : 'foto'}>
-      {value ? (
-        <img className="thumb" src={value} alt="" />
-      ) : (
-        <span className="thumb thumb--empty" aria-hidden="true" />
-      )}
-      <label className="switch__btn foto__btn">
-        {enviando ? 'Enviando…' : value ? 'Trocar' : compact ? 'Foto' : `Enviar ${label.toLowerCase()}`}
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          hidden
-          disabled={enviando}
-          aria-label={label}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = '';
-            if (file) void enviar(file);
-          }}
-        />
-      </label>
-      {value && (
-        <button type="button" className="link" onClick={() => onChange(null)}>
-          Tirar foto
-        </button>
-      )}
-    </div>
+    <span className="foto-grande">
+      <FotoMiniatura
+        value={value}
+        onChange={onChange}
+        onError={onError}
+        onBusy={onBusy}
+        rotulo={label}
+        rotuloTirar={`Tirar a ${label.toLowerCase()}`}
+      />
+      <span className="foto-grande__dica">{value ? 'Toque na foto para trocar' : 'Toque para enviar uma foto'}</span>
+    </span>
   );
 }
 
@@ -86,14 +71,20 @@ export function FotoMiniatura({
   onChange,
   onError,
   onBusy,
-  nome,
+  nome = '',
+  rotulo = 'Foto da opção',
+  rotuloTirar,
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
   onError: (e: unknown) => void;
   onBusy?: (busy: boolean) => void;
   /** Nome da opção, para os rótulos lidos pelos leitores de tela. */
-  nome: string;
+  nome?: string;
+  /** Nome do envio (o campo de arquivo). */
+  rotulo?: string;
+  /** Nome do × que tira a foto; padrão: "Tirar a foto de <opção>". */
+  rotuloTirar?: string;
 }) {
   const { enviando, enviar } = useEnvioFoto(onChange, onError, onBusy);
   return (
@@ -120,7 +111,7 @@ export function FotoMiniatura({
           accept="image/jpeg,image/png,image/webp"
           hidden
           disabled={enviando}
-          aria-label="Foto da opção"
+          aria-label={rotulo}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = '';
@@ -129,7 +120,7 @@ export function FotoMiniatura({
         />
       </label>
       {value && !enviando && (
-        <button type="button" className="foto-mini__tirar" aria-label={`Tirar a foto de ${nome || 'opção'}`} onClick={() => onChange(null)}>
+        <button type="button" className="foto-mini__tirar" aria-label={rotuloTirar ?? `Tirar a foto de ${nome || 'opção'}`} onClick={() => onChange(null)}>
           ×
         </button>
       )}

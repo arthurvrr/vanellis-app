@@ -1,7 +1,7 @@
 // Categorias em linhas limpas, cada uma com a sua tela (RF93; C202): resumo e lápis na lista,
 // setas só no modo Ordenar; a tela da categoria tem os dados, as seções e as ações no fim.
 import { expect, test, type Page } from '@playwright/test';
-import { entrarNoPainel } from './ajuda';
+import { diaBrasilia, entrarNoPainel } from './ajuda';
 
 const BASE = '/api/painel/catalogo';
 const NOME = 'Cardápio C202';
@@ -154,5 +154,54 @@ test('C202: no celular, a ajuda e o renomear cabem na tela', async ({ page }) =>
       .find((c: Categoria) => c.id === tortas.id)
       .sections.find((s: { name: string }) => s.name === 'Seção C202');
     if (secao) await page.request.delete(`${BASE}/secoes/${secao.id}`, { data: {} });
+  }
+});
+
+test('C202: cardápio especial com resumo curto na lista, ajudas no "?" e foto no padrão da miniatura', async ({ page }) => {
+  await entrarNoPainel(page);
+  const especial = { visibleFrom: diaBrasilia(0), pickupDates: [diaBrasilia(20)] };
+  const criada = await (
+    await page.request.post(`${BASE}/categorias`, { data: { name: 'Especial C202', description: null, coverImageUrl: null, special: especial } })
+  ).json();
+  const id = (criada as Categoria[]).find((c) => c.name === 'Especial C202')!.id;
+  try {
+    // Na lista, a situação vira um resumo curto, sem as datas e os prazos.
+    await page.goto('/painel/#categorias');
+    const linhaEsp = linha(page, 'Especial C202');
+    await expect(linhaEsp).toContainText('Especial');
+    await expect(linhaEsp).not.toContainText(/retirada em/i);
+    await expect(linhaEsp.locator('.tag--especial')).toHaveCount(0);
+
+    await page.goto(`/painel/#categorias/${id}`);
+    // As explicações ficam no "?", inclusive a situação, que muda com o interruptor.
+    for (const sobre of ['Aparece no site de', 'Datas de retirada', 'Mostrar no site']) {
+      await expect(conteudo(page).getByRole('button', { name: `Sobre: ${sobre}` })).toBeVisible();
+    }
+    await expect(conteudo(page).getByText('Não há data de fim', { exact: false })).toBeHidden();
+    await expect(conteudo(page).getByText('o cliente escolhe só o dia', { exact: false })).toBeHidden();
+    const situacao = conteudo(page).getByRole('tooltip').filter({ hasText: /^(No site|Agendado|Encerrado|Oculto)/ });
+    await expect(situacao).toBeHidden();
+    await conteudo(page).getByRole('button', { name: 'Sobre: Mostrar no site' }).hover();
+    await expect(situacao).toBeVisible();
+    const antes = await situacao.textContent();
+    await page.mouse.move(0, 0);
+    // O texto do "?" acompanha o interruptor (aqui, ocultar o cardápio).
+    await conteudo(page).getByRole('switch', { name: 'Mostrar no site' }).click();
+    await expect(conteudo(page).getByRole('switch', { name: 'Mostrar no site' })).not.toBeChecked();
+    await conteudo(page).getByRole('button', { name: 'Sobre: Mostrar no site' }).hover();
+    await expect(situacao).not.toHaveText(antes!);
+    await page.mouse.move(0, 0);
+
+    // Datas: incluir com o + verde e tirar com o − vermelho.
+    await expect(conteudo(page).getByRole('button', { name: 'Incluir data' })).toHaveClass(/adicionar/);
+    const [a, m] = [especial.pickupDates[0]!.slice(8, 10), especial.pickupDates[0]!.slice(5, 7)];
+    await expect(conteudo(page).getByRole('button', { name: `Tirar a data ${a}/${m}` })).toHaveClass(/remover/);
+
+    // Foto de capa: a própria miniatura envia ou troca; sem os botões "Trocar" e "Tirar foto".
+    await expect(conteudo(page).getByRole('button', { name: 'Trocar' })).toHaveCount(0);
+    await expect(conteudo(page).getByText('Enviar foto de capa')).toHaveCount(0);
+    await expect(conteudo(page).getByLabel('Foto de capa', { exact: true })).toHaveCount(1);
+  } finally {
+    await page.request.delete(`${BASE}/categorias/${id}`, { data: {} });
   }
 });

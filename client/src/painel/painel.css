@@ -2441,3 +2441,35 @@ button.prow__editar {
     transform: none;
   }
 }
+
+/* Foto do produto e capa (RF90, RF93): a miniatura maior envia ou troca; o × tira. */
+.foto-grande {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.foto-grande .thumb {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 12px;
+}
+.foto-grande .foto-mini__tirar {
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: 0.85rem;
+}
+.foto-grande .foto-mini__enviando {
+  border-radius: 12px;
+  font-size: 0.7rem;
+}
+.foto-grande__dica {
+  font-size: 0.85rem;
+  color: var(--p-texto-2);
+}
+/* Datas do cardápio especial: campo e o + verde na mesma linha; cada data com o − vermelho. */
+.especial__linha--meio {
+  align-items: center;
+}
+.especial__datas .remover {
+  margin: -0.5rem -0.5rem -0.5rem -0.25rem;
+}
