@@ -962,8 +962,12 @@
     font-size: 0.7rem;
     color: var(--p-texto-2);
   }
+  /* Na linha das ações: interruptor e descrição à esquerda; setas e remover à direita (RF90). */
   .opcao__acoes {
-    margin-left: auto;
+    flex-basis: 100%;
+  }
+  .opcao__descricao {
+    margin-right: auto;
   }
 }
 
@@ -2178,10 +2182,8 @@
 .previa__quadro {
   display: block;
   width: 100%;
-  min-height: 20rem;
   border: 0;
   border-radius: 14px;
-  box-shadow: var(--p-sombra-1);
 }
 /* Computador largo: editor e prévia lado a lado; a prévia acompanha a rolagem. */
 @media (min-width: 1200px) {
@@ -2223,6 +2225,9 @@
   white-space: nowrap;
 }
 @media (max-width: 560px) {
+  .editor__head {
+    margin-bottom: 1rem;
+  }
   .editor__head > h2 {
     flex-basis: 100%;
     margin-bottom: 0;

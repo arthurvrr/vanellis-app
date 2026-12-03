@@ -60,3 +60,79 @@ test('C200: no celular, a prévia abre pelo botão e fecha de volta para o edito
   await expect(iframe).toBeHidden();
   await expect(conteudo(page).getByLabel('Nome', { exact: true })).toBeVisible();
 });
+
+/** Altura do quadro da prévia, medida duas vezes com um intervalo: não pode continuar crescendo. */
+async function alturaEstavel(page: Page) {
+  const iframe = page.locator('iframe[title="Prévia do produto"]');
+  await page.waitForTimeout(400);
+  const a = (await iframe.boundingBox())!.height;
+  await page.waitForTimeout(800);
+  const b = (await iframe.boundingBox())!.height;
+  expect(b).toBe(a);
+  // Do tamanho do card: nem cortado, nem com sobra de uma tela inteira embaixo.
+  const card = await quadro(page).locator('.detail').evaluate((e) => e.getBoundingClientRect().height);
+  expect(b).toBeGreaterThanOrEqual(card);
+  expect(b - card).toBeLessThanOrEqual(40);
+}
+
+test('C200: a prévia tem a altura do card, no computador e no celular', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrirTortaBaixa(page);
+  await expect(quadro(page).getByRole('heading', { name: 'Torta Baixa' })).toBeVisible();
+  await alturaEstavel(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await conteudo(page).getByRole('button', { name: 'Ver prévia' }).click();
+  await alturaEstavel(page);
+});
+
+test('C200: a prévia usa as cores e a fonte do painel e acompanha o modo escuro', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrirTortaBaixa(page);
+  const previa = quadro(page);
+  await previa.getByRole('button', { name: 'Holandesa' }).click();
+
+  const doPainel = (nome: string) =>
+    page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), nome);
+  const naPrevia = (nome: string) =>
+    previa.locator('html').evaluate((e, n) => getComputedStyle(e).getPropertyValue(n).trim(), nome);
+  const corDoChip = () => previa.getByRole('button', { name: 'Holandesa' }).evaluate((e) => getComputedStyle(e).backgroundColor);
+  const rgb = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  };
+
+  // A fonte do painel, não a do cardápio.
+  const fonte = await previa.getByRole('heading', { name: 'Torta Baixa' }).evaluate((e) => getComputedStyle(e).fontFamily);
+  expect(fonte).not.toMatch(/Fraunces|LouisGeorge/);
+  expect(fonte).toMatch(/system-ui/);
+
+  // A opção escolhida usa o destaque do painel, no modo claro e depois no escuro.
+  expect(await naPrevia('--p-destaque')).toBe(await doPainel('--p-destaque'));
+  expect(await corDoChip()).toBe(rgb(await doPainel('--p-destaque')));
+  await page.getByRole('switch', { name: 'Modo escuro' }).click();
+  await expect.poll(() => naPrevia('--p-destaque')).toBe(await doPainel('--p-destaque'));
+  expect(await corDoChip()).toBe(rgb(await doPainel('--p-destaque')));
+  await page.getByRole('switch', { name: 'Modo escuro' }).click();
+});
+
+test('C200: no celular, espaço entre os botões do topo e o formulário, e ações da opção à esquerda', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await abrirTortaBaixa(page);
+  const botao = (await conteudo(page).getByRole('button', { name: 'Ver prévia' }).boundingBox())!;
+  const bloco = (await conteudo(page).locator('.editor__block').first().boundingBox())!;
+  expect(bloco.y - (botao.y + botao.height)).toBeGreaterThanOrEqual(12);
+
+  const opcao = conteudo(page).locator('.opcao').first();
+  await opcao.scrollIntoViewIfNeeded();
+  // Interruptor e descrição à esquerda; setas e remover à direita.
+  const linha = (await opcao.locator('.opcao__linha').boundingBox())!;
+  const chave = (await opcao.getByRole('switch').boundingBox())!;
+  const remover = (await opcao.getByRole('button', { name: /^Remover opção/ }).boundingBox())!;
+  const descricao = (await opcao.getByRole('button', { name: /^Descrição de/ }).boundingBox())!;
+  const seta = (await opcao.getByRole('button', { name: /^(Subir|Descer) / }).first().boundingBox())!;
+  expect(chave.x - linha.x).toBeLessThanOrEqual(4);
+  expect(descricao.x - (chave.x + chave.width)).toBeLessThanOrEqual(12);
+  expect(linha.x + linha.width - (remover.x + remover.width)).toBeLessThanOrEqual(12);
+  expect(seta.x - (descricao.x + descricao.width)).toBeGreaterThan(40);
+});
