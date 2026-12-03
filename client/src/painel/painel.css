@@ -781,7 +781,27 @@
 }
 .grupo__fim {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin: 0.25rem 0 0 0.25rem;
+}
+/* Excluir o grupo (RF90): ícone e texto em vermelho, discreto, no fim do grupo. */
+.grupo__excluir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--p-perigo);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.grupo__excluir:hover {
+  background: var(--p-perigo-fundo);
 }
 /* Opções em linhas finas dentro de um bloco, como a lista de produtos (RF90). */
 .opcoes {

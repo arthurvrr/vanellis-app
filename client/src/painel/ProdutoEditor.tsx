@@ -119,6 +119,7 @@ function resumoGrupo(g: GroupForm, kg: boolean): string {
 }
 
 const LINHAS = 'M5 7h14M5 12h14M5 17h9';
+const LIXEIRA = 'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3';
 
 /** Rótulos dos campos que cada opção do grupo tem, na ordem da linha (RF90). */
 function camposDaOpcao(g: GroupForm, kg: boolean): string[] {
@@ -598,14 +599,6 @@ export function ProdutoEditor({
                     <SetaVazia />
                   )}
                 </span>
-                <Remover
-                  acao="Remover grupo"
-                  rotulo={g.name}
-                  onClick={() => {
-                    if (!g.options.length || window.confirm(`Remover o grupo ${g.name || ''} e suas opções?`))
-                      set({ groups: form.groups.filter((_, i) => i !== gi) });
-                  }}
-                />
               </div>
 
               {/* Ajustes do grupo recolhidos num resumo; o que menos muda depois de montado (RF90). */}
@@ -852,6 +845,20 @@ export function ProdutoEditor({
                   titulo="Adicionar opção"
                   onClick={() => setGroup(gi, { options: [...g.options, emptyOption()] })}
                 />
+                {/* Excluir o grupo inteiro é mais raro e apaga mais do que remover uma opção: botão
+                    com texto no fim do grupo, como o "Excluir produto" no fim do editor (RF90). */}
+                <button
+                  type="button"
+                  className="grupo__excluir"
+                  aria-label={`Excluir grupo ${g.name}`.trim()}
+                  onClick={() => {
+                    if (!g.options.length || window.confirm(`Excluir o grupo ${g.name || ''} e suas opções?`))
+                      set({ groups: form.groups.filter((_, i) => i !== gi) });
+                  }}
+                >
+                  <Icone d={LIXEIRA} />
+                  Excluir grupo
+                </button>
               </div>
             </div>
           );

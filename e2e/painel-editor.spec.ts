@@ -74,6 +74,15 @@ test('C199: cada opção numa linha, ajustes recolhidos e as ações no fim da t
   await expect(conteudo(page).getByRole('button', { name: `Remover opção ${opcao}` })).toBeVisible();
   await expect(conteudo(page).getByRole('button', { name: 'Remover', exact: true })).toHaveCount(0);
 
+  // Excluir o grupo não usa o mesmo ícone da opção: é um botão com texto, no fim do grupo.
+  await expect(conteudo(page).getByRole('button', { name: /^Remover grupo/ })).toHaveCount(0);
+  const excluirGrupo = conteudo(page).getByRole('button', { name: 'Excluir grupo Estilo' });
+  await expect(excluirGrupo).toContainText('Excluir grupo');
+  const ultimaOpcao = sabor.options[sabor.options.length - 1]!.name;
+  expect((await excluirGrupo.boundingBox())!.y).toBeGreaterThan(
+    (await conteudo(page).getByRole('button', { name: `Remover opção ${ultimaOpcao}` }).boundingBox())!.y,
+  );
+
   // O ajuste do grupo usa o mesmo lápis de editar da lista de produtos, sem a seta.
   await expect(ajustes.locator('svg path')).toHaveAttribute('d', /^M12 20h9/);
 
