@@ -299,6 +299,19 @@ export function ProdutoEditor({
     }
   };
 
+  const excluir = async () => {
+    // O nome salvo, e não o que está sendo digitado.
+    const nome = (JSON.parse(inicial) as ProductForm).name;
+    if (!window.confirm(`Excluir ${nome}? Isso não pode ser desfeito.`)) return;
+    try {
+      await api.excluiProduto(produtoId!);
+      avisarAoSair(null); // excluído, não há mudança a perder
+      onDone(`${nome} excluído.`);
+    } catch (e) {
+      erro(e);
+    }
+  };
+
   const duplicar = async () => {
     if (dirty && !window.confirm('Duplicar sem salvar as mudanças? A cópia é feita do produto salvo.')) return;
     try {
@@ -739,6 +752,15 @@ export function ProdutoEditor({
           + Adicionar grupo
         </button>
       </Bloco>
+
+      {/* Excluir fica no fim do produto, longe da lista (RF89). */}
+      {produtoId !== null && (
+        <div className="editor__excluir">
+          <button type="button" className="perigo-linha" onClick={excluir}>
+            Excluir produto
+          </button>
+        </div>
+      )}
 
       {/* Barra fixa: problemas e salvar */}
       <div className="editor__bar">

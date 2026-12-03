@@ -383,7 +383,29 @@
   cursor: pointer;
 }
 .plist {
-  margin-bottom: 1rem;
+  margin-bottom: 1.5rem;
+}
+/* Lista de produtos (RF89): título do cardápio acima de um bloco arredondado, linhas finas. */
+.plist__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 0.4rem 0.25rem;
+}
+.plist__cabeca h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.plist__conta {
+  font-size: 0.85rem;
+  color: var(--p-texto-2);
+}
+.plist__bloco {
+  border-radius: 12px;
+  background: var(--p-superficie);
+  box-shadow: var(--p-sombra-1);
+  overflow: hidden;
 }
 .plist ul {
   list-style: none;
@@ -401,6 +423,21 @@
   border-radius: 12px;
   background: var(--p-superficie-2);
 }
+.plist__bloco ul {
+  margin: 0;
+  display: block;
+}
+.plist__bloco .prow {
+  flex-wrap: nowrap;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0;
+  background: none;
+}
+.plist__bloco li + li,
+.plist__bloco h4 + ul > li:first-child {
+  border-top: 1px solid var(--p-borda);
+}
 .prow--off .prow__info strong,
 .prow--off .thumb {
   opacity: 0.55;
@@ -417,8 +454,61 @@
   flex: 1 1 12rem;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.2rem;
   min-width: 0;
+}
+.plist__bloco .prow__info {
+  flex: 1 1 auto;
+}
+.plist__bloco .prow__info strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.prow__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.prow__tags .tag {
+  align-self: auto;
+}
+.prow > .interruptor {
+  flex: none;
+}
+/* Ícone de editar: alvo de toque de 44px, sem caixa desenhada. */
+.prow__editar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.5rem;
+  border-radius: 50%;
+  color: var(--p-texto-2);
+}
+.prow__editar:hover {
+  color: var(--p-texto);
+  background: var(--p-superficie-2);
+}
+/* Setas do modo Ordenar: só o traço; o espaço vazio mantém as setas alinhadas entre as linhas. */
+.seta-simples {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--p-texto-2);
+  cursor: pointer;
+}
+.seta-simples:hover {
+  color: var(--p-texto);
+  background: var(--p-superficie-2);
 }
 .prow__desc {
   font-size: 0.85rem;
@@ -1827,13 +1917,42 @@
   flex: 1;
   min-width: 12rem;
 }
-.plist__secao {
-  margin: 0.9rem 0 0.3rem;
-  font-size: 0.95rem;
-  color: var(--p-texto);
+.plist__bloco .plist__secao {
+  margin: 0;
+  padding: 0.6rem 0.9rem 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--p-texto-2);
+  background: var(--p-superficie-2);
 }
-.plist__aviso {
-  margin: 0 0 0.4rem;
+.plist__bloco > div + div .plist__secao {
+  border-top: 1px solid var(--p-borda);
+}
+.toolbar__acoes {
+  display: flex;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+.toolbar__acoes .switch__btn {
+  min-height: 2.6rem;
+}
+/* Excluir no fim do editor (RF89): linha vermelha centralizada, como nos Ajustes do iPhone. */
+.editor__excluir {
+  margin: 1rem 0 0;
+}
+.perigo-linha {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--p-superficie);
+  box-shadow: var(--p-sombra-1);
+  color: var(--p-perigo);
+  font: inherit;
+  cursor: pointer;
+}
+.perigo-linha:hover {
+  background: var(--p-superficie-2);
 }
 .cardapios__secao {
   margin-left: 0.4rem;
