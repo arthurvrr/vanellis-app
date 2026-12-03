@@ -2,14 +2,15 @@ import { formatDates, sectionNameProblem, shortDate, specialMenuProblem, type Un
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type CategoriaPainel, type ProdutoLista } from './api';
 import { FotoUpload } from './FotoUpload';
-import { Icone, LAPIS, SetaSimples, SetaVazia } from './ListaAgrupada';
+import { Grupo, Icone, LAPIS, Linha, SetaSimples, SetaVazia, Voltar } from './ListaAgrupada';
 import { ProdutoEditor } from './ProdutoEditor';
 
 // Tela Produtos do painel, parte 1 (etapa 3): lista de produtos (RF15, RF53, RF54, RN41) e
 // categorias, que são as abas do cardápio (RF52, RN56). Cenários C43–C51. A edição completa
 // de um produto (dados e opções) entra na próxima parte.
 
-type Aba = 'produtos' | 'categorias';
+/** 'inicio' = a lista agrupada que abre a aba (RF92); 'produtos' = a lista de produtos. */
+type Aba = 'inicio' | 'produtos' | 'categorias';
 
 /** '#produto/12' = editar, '#produto/novo' = novo, o resto = lista. */
 function editorDoEndereco(): number | 'novo' | null {
@@ -19,8 +20,52 @@ function editorDoEndereco(): number | 'novo' | null {
 }
 type Msg = { ok: boolean; text: string } | null;
 
-/** A barra lateral escolhe a subseção pelo endereço: '#categorias' ou a lista. */
-const abaDoEndereco = (): Aba => (window.location.hash === '#categorias' ? 'categorias' : 'produtos');
+/**
+ * A subseção pelo endereço: '#produtos' abre a lista agrupada (RF92); '#produtos/lista' (e o
+ * antigo '#produtos-sem-pdv', dos avisos) a lista de produtos; '#categorias' os cardápios.
+ */
+function abaDoEndereco(): Aba {
+  const h = window.location.hash;
+  if (h === '#categorias') return 'categorias';
+  if (h === '#produtos/lista' || h === '#produtos-sem-pdv') return 'produtos';
+  return 'inicio';
+}
+
+const ICONES = {
+  lista: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+  categorias: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  novo: 'M12 5v14M5 12h14',
+  precos: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
+};
+
+const quantos = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** A aba Produtos abre numa lista agrupada, como a Agenda e Configurações (RF92; C201). */
+function InicioProdutos({ produtos, categorias }: { produtos: ProdutoLista[]; categorias: CategoriaPainel[] }) {
+  return (
+    <section className="painel__page" aria-labelledby="produtos-title">
+      <h2 id="produtos-title">Produtos</h2>
+      <Grupo id="catalogo" titulo="Catálogo">
+        <Linha
+          href="#produtos/lista"
+          icone={ICONES.lista}
+          nome="Lista de produtos"
+          valor={quantos(produtos.length, 'produto', 'produtos')}
+        />
+        <Linha
+          href="#categorias"
+          icone={ICONES.categorias}
+          nome="Categorias"
+          valor={quantos(categorias.length, 'cardápio', 'cardápios')}
+        />
+      </Grupo>
+      <Grupo id="edicao" titulo="Edição">
+        <Linha href="#produto/novo" icone={ICONES.novo} nome="Novo produto" />
+        <Linha href="#precos" icone={ICONES.precos} nome="Preços" />
+      </Grupo>
+    </section>
+  );
+}
 
 function Seta({ dir, label, onClick }: { dir: 'subir' | 'descer'; label: string; onClick: () => void }) {
   return (
@@ -110,7 +155,7 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
         onAuthError={onAuthError}
         aviso={msg?.ok ? msg.text : null}
         onDone={(text) => {
-          window.location.hash = '#produtos';
+          window.location.hash = '#produtos/lista';
           recarregar();
           setMsg(text ? { ok: true, text } : null);
         }}
@@ -123,8 +168,11 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
     );
   }
 
+  if (aba === 'inicio') return <InicioProdutos produtos={produtos} categorias={categorias} />;
+
   return (
     <section className="painel__page produtos" aria-labelledby="produtos-title">
+      <Voltar href="#produtos" para="Produtos" />
       <h2 id="produtos-title">
         {aba === 'produtos' ? `Lista de produtos (${produtos.length})` : `Categorias (${categorias.length})`}
       </h2>

@@ -11,7 +11,7 @@ async function idDoProduto(page: Page, nome: string): Promise<number> {
 }
 
 test('C187: nas telas do painel, ligar e desligar é sempre um interruptor', async ({ page }) => {
-  await entrarNoPainel(page, '#produtos');
+  await entrarNoPainel(page, '#produtos/lista');
   // Na lista, cada produto tem o seu interruptor Disponível (RF89).
   await expect(conteudo(page).getByRole('switch', { name: 'Coxinha disponível' })).toBeVisible();
   await expect(conteudo(page).getByRole('checkbox')).toHaveCount(0);
@@ -42,7 +42,7 @@ test('C188: o interruptor faz o mesmo que a caixa fazia', async ({ page }) => {
   // Com código PDV, o Beijinho mostra o código no lugar do selo "Sem código PDV".
   await page.request.put(`/api/painel/catalogo/produtos/${id}`, { data: { ...original, pdvCode: 'E2E-188' } });
   try {
-    await page.goto('/painel/#produtos');
+    await page.goto('/painel/#produtos/lista');
     const beijinho = conteudo(page).getByRole('listitem').filter({ has: page.getByText('Beijinho', { exact: true }) });
     await expect(beijinho.getByText('PDV E2E-188')).toBeVisible();
     await expect(beijinho.getByText('Sem código PDV')).toHaveCount(0);

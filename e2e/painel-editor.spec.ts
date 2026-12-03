@@ -17,7 +17,7 @@ test('C199: cada opção numa linha, ajustes recolhidos e as ações no fim da t
   const comDescricao = cadastro.groups.flatMap((g: Grupo) => g.options).filter((o: Opcao) => o.description).length;
 
   await page.goto(`/painel/#produto/${torta.id}`);
-  await expect(conteudo(page).getByRole('link', { name: 'Voltar para Produtos' })).toBeVisible();
+  await expect(conteudo(page).getByRole('link', { name: 'Voltar para Lista de produtos' })).toBeVisible();
 
   // Descrição só aparece aberta nas opções que já têm uma; nas outras, abre pelo botão.
   const descricoes = conteudo(page).getByRole('textbox', { name: /^Descrição da opção/ });

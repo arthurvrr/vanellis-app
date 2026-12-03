@@ -69,7 +69,7 @@ test('C156–C158, C162–C164: o operador monta as seções, põe os produtos e
   await salvarProdutoNaSecao(page, 'Champanhe P', 'Bebidas e espumantes');
 
   // C164: a lista de produtos agrupa o cardápio por seção, na ordem do site.
-  await page.goto('/painel/#produtos');
+  await page.goto('/painel/#produtos/lista');
   const grupo = page.locator('.plist').filter({ has: page.getByRole('heading', { name: CARDAPIO, exact: true }) });
   await expect(grupo.locator('.plist__secao')).toHaveText(['Prato principal', 'Sobremesas', 'Bebidas e espumantes']);
   await expect(grupo.getByText('sem seção')).toHaveCount(0);
@@ -87,7 +87,7 @@ test('C156–C158, C162–C164: o operador monta as seções, põe os produtos e
   expect(pergunta).toBe(
     'Excluir a seção Bebidas e espumantes? 1 produto fica sem seção e continua no cardápio. Isso não pode ser desfeito.',
   );
-  await page.goto('/painel/#produtos');
+  await page.goto('/painel/#produtos/lista');
   await expect(grupo.getByText('1 produto sem seção')).toBeVisible();
   await expect(grupo.locator('.plist__secao')).toHaveText(['Prato principal', 'Sobremesas', 'Sem seção']);
 
