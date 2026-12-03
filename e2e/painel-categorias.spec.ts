@@ -70,6 +70,22 @@ test('C202: criar, editar com seções e excluir, cada coisa na tela da categori
     await page.mouse.move(0, 0);
     await expect(explicacao).toBeHidden();
 
+    // O ícone é grande o bastante para ver e fica colado ao texto do interruptor.
+    const icone = conteudo(page).getByRole('button', { name: 'Sobre: Cardápio especial' });
+    const circulo = await icone.evaluate((e) => parseFloat(getComputedStyle(e, '::before').width));
+    expect(circulo).toBeGreaterThanOrEqual(22);
+    const rotulo = (await conteudo(page).locator('.check-ajuda .check').first().boundingBox())!;
+    const doIcone = (await icone.boundingBox())!;
+    const inicioDoCirculo = doIcone.x + (doIcone.width - circulo) / 2;
+    expect(inicioDoCirculo - (rotulo.x + rotulo.width)).toBeLessThanOrEqual(10);
+
+    // A mesma ajuda na foto de capa: o texto sai da tela e vai para o ícone.
+    const semCapa = conteudo(page).getByText('Sem capa, o cartão da entrada usa a foto do primeiro produto.');
+    await expect(semCapa).toBeHidden();
+    await conteudo(page).getByRole('button', { name: 'Sobre: Foto de capa' }).hover();
+    await expect(semCapa).toBeVisible();
+    await page.mouse.move(0, 0);
+
     // Renomear: o campo mais curto, e Salvar e Cancelar como ícones à direita, afastados dele.
     await conteudo(page).getByRole('button', { name: 'Renomear seção Fritos' }).click();
     const campo = (await conteudo(page).getByLabel('Novo nome de Fritos').boundingBox())!;

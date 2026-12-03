@@ -441,9 +441,11 @@ function FotoCapa({
 }) {
   return (
     <div className="field capa">
-      <span className="capa__label">Foto de capa (opcional)</span>
+      <div className="check-ajuda">
+        <span className="capa__label">Foto de capa (opcional)</span>
+        <Ajuda sobre="Foto de capa">Sem capa, o cartão da entrada usa a foto do primeiro produto.</Ajuda>
+      </div>
       <FotoUpload value={value} onChange={onChange} onError={erro} onBusy={onBusy} label="Foto de capa" />
-      <p className="field__help">Sem capa, o cartão da entrada usa a foto do primeiro produto.</p>
     </div>
   );
 }

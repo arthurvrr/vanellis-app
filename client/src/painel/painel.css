@@ -2336,7 +2336,7 @@ button.prow__editar {
 .check-ajuda {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0;
 }
 .ajuda {
   position: relative;
@@ -2345,22 +2345,23 @@ button.prow__editar {
 .ajuda__botao {
   display: inline-grid;
   place-items: center;
-  width: 2.75rem;
+  /* Mais estreito que alto: o círculo fica perto do texto, e a altura mantém o alvo de toque. */
+  width: 2.25rem;
   height: 2.75rem;
   padding: 0;
   border: 0;
   background: none;
   color: var(--p-texto-2);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   font-weight: 700;
   cursor: help;
 }
 .ajuda__botao::before {
   content: '';
   position: absolute;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
   border: 1.5px solid currentColor;
   border-radius: 50%;
   pointer-events: none;
