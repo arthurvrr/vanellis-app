@@ -788,7 +788,7 @@ export function ProdutoEditor({
                               />
                               <button
                                 type="button"
-                                className="seta-simples"
+                                className="seta-simples opcao__descricao"
                                 aria-label={`Descrição de ${o.name}`}
                                 aria-pressed={comDescricao}
                                 title="Descrição"

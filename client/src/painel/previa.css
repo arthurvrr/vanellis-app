@@ -1,0 +1,174 @@
+/* Prévia do produto no editor (RF91): o desenho do card expandido do site, com as cores e a fonte
+   do painel em vez das da marca. Os tokens --p-* chegam copiados do painel (PreviaProduto.tsx),
+   então a prévia acompanha o modo claro ou escuro. Entra só no quadro da prévia (?inline). */
+
+html {
+  font-family: var(--p-fonte);
+  color: var(--p-texto);
+  background: transparent;
+}
+body {
+  margin: 0;
+  padding: 0;
+}
+.detail {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--p-superficie);
+  border: 1px solid var(--p-borda);
+}
+.detail__img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.photo--empty {
+  display: block;
+  background: var(--p-superficie-2);
+}
+.card__body {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+.card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.card__name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.card__price {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.preco-oculto {
+  font-weight: normal;
+  font-style: italic;
+  white-space: normal;
+}
+.card__from,
+.card__unit {
+  font-weight: normal;
+  font-size: 0.8rem;
+  color: var(--p-texto-2);
+}
+.card__desc {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--p-texto-2);
+}
+.card__lead {
+  margin: 0.4rem 0 0;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  background: var(--p-superficie-2);
+  font-size: 0.85rem;
+}
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.group legend {
+  margin-bottom: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.group__hint {
+  font-weight: normal;
+  color: var(--p-texto-2);
+}
+.group__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.chip {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--p-borda);
+  border-radius: 999px;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.chip:not(.chip--on):hover {
+  border-color: var(--p-borda-forte);
+}
+.chip--on {
+  border-color: var(--p-destaque);
+  background: var(--p-destaque);
+  color: var(--p-sobre-destaque);
+}
+.card__estimate {
+  margin: 0;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--p-borda);
+  font-size: 0.9rem;
+}
+.card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--p-borda);
+  border-radius: 999px;
+  background: var(--p-superficie);
+}
+.stepper__btn {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  background: none;
+  color: var(--p-texto);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.stepper__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.stepper__input {
+  width: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--p-texto);
+  font: inherit;
+  text-align: center;
+}
+.add {
+  flex: 1;
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--p-destaque);
+  color: var(--p-sobre-destaque);
+  font: inherit;
+  font-weight: 600;
+}
+/* Na prévia o Adicionar fica sempre desativado: mesmo desenho, mais apagado. */
+.add:disabled {
+  background: var(--p-selecao);
+  color: var(--p-texto-2);
+  cursor: not-allowed;
+}
+.card__hint {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  color: var(--p-texto-2);
+}
