@@ -655,11 +655,15 @@
 .nfield input {
   flex: 1;
   min-width: 0;
+  box-sizing: border-box;
   border: 0;
-  padding: 0.5rem 0.6rem;
+  padding: 0 0.6rem;
   font: inherit;
   font-weight: normal;
-  min-height: 2.5rem;
+  height: calc(2.5rem - 2px);
+}
+.nfield > input {
+  height: 2.5rem;
 }
 .nfield > input {
   border: 1px solid var(--p-borda-forte);
@@ -740,27 +744,37 @@
   color: var(--p-texto);
 }
 .grupo__traits {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0 0.25rem;
+}
+.grupo__campos {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.75rem;
-  margin-top: 0.5rem;
-  padding: 0 0.25rem;
 }
-.grupo__traits > label:first-child {
+.grupo__chaves {
+  display: grid;
+  justify-items: start;
+}
+.grupo__campos > label:first-child {
   display: grid;
   gap: 0.25rem;
   font-size: 0.85rem;
   font-weight: bold;
 }
 .grupo__traits select {
+  box-sizing: border-box;
+  height: 2.5rem;
   font: inherit;
   font-weight: normal;
-  padding: 0.45rem 0.5rem;
+  padding: 0 0.5rem;
   border: 1px solid var(--p-borda-forte);
   border-radius: 10px;
-  min-height: 2.5rem;
   background: var(--p-superficie);
+  color: var(--p-texto);
 }
 .grupo__traits .nfield {
   width: 7rem;
@@ -828,6 +842,7 @@
 .opcao__acoes {
   display: inline-flex;
   align-items: center;
+  justify-self: end;
 }
 .opcao__acoes .interruptor {
   margin-right: 0.25rem;

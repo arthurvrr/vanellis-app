@@ -35,6 +35,40 @@ test('C199: cada opção numa linha, ajustes recolhidos e as ações no fim da t
   await expect(ajustes).toHaveAttribute('aria-expanded', 'true');
   await expect(conteudo(page).getByLabel('Escolhas mín.')).toHaveCount(1);
 
+  // Nos ajustes, os três campos têm a mesma altura e a mesma linha; os interruptores ficam um
+  // embaixo do outro, "faixa de peso" depois de "troca a foto".
+  const caixa = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
+  const ajustesAbertos = conteudo(page).locator('.grupo__traits').first();
+  const campos = [
+    ajustesAbertos.getByRole('combobox'),
+    // A caixa visível do campo numérico é o pai do input (que tem a borda).
+    ajustesAbertos.getByLabel('Escolhas mín.').locator('..'),
+    ajustesAbertos.getByLabel('Escolhas máx.').locator('..'),
+  ];
+  const primeiro = await caixa(campos[0]!);
+  for (const c of campos) {
+    const b = await caixa(c);
+    expect(Math.abs(b.height - primeiro.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.y - primeiro.y)).toBeLessThanOrEqual(1);
+  }
+  expect(primeiro.height).toBeLessThanOrEqual(40);
+  const trocaFoto = await caixa(ajustesAbertos.getByRole('switch', { name: 'Troca a foto do produto' }));
+  const peso = await caixa(ajustesAbertos.getByRole('switch', { name: 'Opções com faixa de peso' }));
+  expect(peso.y).toBeGreaterThan(trocaFoto.y + trocaFoto.height);
+  expect(Math.abs(peso.x - trocaFoto.x)).toBeLessThanOrEqual(1);
+  expect(trocaFoto.y).toBeGreaterThan(primeiro.y + primeiro.height);
+
+  // Na seção Venda, os campos de valor também são baixos.
+  expect((await caixa(conteudo(page).getByLabel('Preço do quilo'))).height).toBeLessThanOrEqual(40);
+
+  // No grupo com campos, cada rótulo do cabeçalho fica em cima do seu campo.
+  const tamanho = conteudo(page).locator('.grupo').filter({ has: page.getByRole('textbox', { name: 'Nome do grupo' }).and(page.locator('[value="Tamanho"]')) });
+  const rotulos = tamanho.locator('.opcoes__cabeca span').filter({ hasText: /\S/ });
+  const minimo = tamanho.locator('.opcao').first().getByLabel('Peso mín.');
+  const maximo = tamanho.locator('.opcao').first().getByLabel('Peso máx.');
+  expect(Math.abs((await caixa(rotulos.nth(0))).x - (await caixa(minimo)).x)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await caixa(rotulos.nth(1))).x - (await caixa(maximo)).x)).toBeLessThanOrEqual(2);
+
   // Remover a opção é o ícone vermelho, com nome próprio; tirar a foto é outra coisa.
   const opcao = sabor.options[0]!.name;
   await expect(conteudo(page).getByRole('button', { name: `Remover opção ${opcao}` })).toBeVisible();

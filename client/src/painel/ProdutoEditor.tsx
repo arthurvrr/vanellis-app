@@ -66,7 +66,7 @@ function NumField({
         <input
           inputMode={integer ? 'numeric' : 'decimal'}
           value={text}
-          placeholder={placeholder ?? (compacto ? label : undefined)}
+          placeholder={placeholder}
           onChange={(e) => {
             setText(e.target.value);
             const n = parseNum(e.target.value);
@@ -135,7 +135,9 @@ function camposDaOpcao(g: GroupForm, kg: boolean): string[] {
  * A mesma grade vale para o cabeçalho, então os rótulos ficam em cima de cada campo (RF90).
  */
 function colunasDaOpcao(g: GroupForm, kg: boolean): CSSProperties {
-  const colunas = [g.controlsImage && '2.5rem', 'minmax(6rem, 1fr)', ...camposDaOpcao(g, kg).map(() => '6.5rem'), 'auto'];
+  // A coluna das ações tem largura fixa (interruptor, descrição, duas setas e remover): assim o
+  // cabeçalho, que não tem ações, divide as colunas igual às linhas.
+  const colunas = [g.controlsImage && '2.5rem', 'minmax(6rem, 1fr)', ...camposDaOpcao(g, kg).map(() => '6.5rem'), '13.75rem'];
   return { '--opcao-colunas': colunas.filter(Boolean).join(' ') } as CSSProperties;
 }
 
@@ -628,64 +630,69 @@ export function ProdutoEditor({
               </button>
               {aberto && (
                 <div className="grupo__traits" id={`g-${gi}-ajustes`}>
-                  <label>
-                    Preço das opções
-                    <select
-                      value={g.priceMode ?? ''}
-                      onChange={(e) => setGroup(gi, { priceMode: (e.target.value || null) as GroupForm['priceMode'] })}
-                    >
-                      <option value="">Não muda o preço</option>
-                      <option value="replace">Cada opção tem seu preço</option>
-                      <option value="add">Soma ao preço (adicional)</option>
-                    </select>
-                  </label>
-                  <NumField
-                    label="Escolhas mín."
-                    integer
-                    digits={0}
-                    value={g.minSelect}
-                    onChange={(v) => setGroup(gi, { minSelect: v ?? 0 })}
-                  />
-                  <NumField
-                    label="Escolhas máx."
-                    integer
-                    digits={0}
-                    value={g.maxSelect}
-                    onChange={(v) => setGroup(gi, { maxSelect: v ?? 1 })}
-                  />
-                  {kg ? (
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        role="switch"
-                        className="interruptor"
-                        checked={g.hasWeight}
-                        onChange={(e) => setGroup(gi, { hasWeight: e.target.checked })}
-                      />
-                      Opções com faixa de peso
+                  <div className="grupo__campos">
+                    <label>
+                      Preço das opções
+                      <select
+                        value={g.priceMode ?? ''}
+                        onChange={(e) => setGroup(gi, { priceMode: (e.target.value || null) as GroupForm['priceMode'] })}
+                      >
+                        <option value="">Não muda o preço</option>
+                        <option value="replace">Cada opção tem seu preço</option>
+                        <option value="add">Soma ao preço (adicional)</option>
+                      </select>
                     </label>
-                  ) : (
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        role="switch"
-                        className="interruptor"
-                        checked={g.hasPdv}
-                        onChange={(e) => setGroup(gi, { hasPdv: e.target.checked })}
-                      />
-                      Cada opção tem código PDV
-                    </label>
-                  )}
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      className="interruptor"
-                      checked={g.controlsImage}
-                      onChange={(e) => setGroup(gi, { controlsImage: e.target.checked })}
+                    <NumField
+                      label="Escolhas mín."
+                      integer
+                      digits={0}
+                      value={g.minSelect}
+                      onChange={(v) => setGroup(gi, { minSelect: v ?? 0 })}
                     />
-                    Troca a foto do produto
-                  </label>
+                    <NumField
+                      label="Escolhas máx."
+                      integer
+                      digits={0}
+                      value={g.maxSelect}
+                      onChange={(v) => setGroup(gi, { maxSelect: v ?? 1 })}
+                    />
+                  </div>
+                  {/* Interruptores um embaixo do outro, depois dos campos (RF90). */}
+                  <div className="grupo__chaves">
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        className="interruptor"
+                        checked={g.controlsImage}
+                        onChange={(e) => setGroup(gi, { controlsImage: e.target.checked })}
+                      />
+                      Troca a foto do produto
+                    </label>
+                    {kg ? (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          className="interruptor"
+                          checked={g.hasWeight}
+                          onChange={(e) => setGroup(gi, { hasWeight: e.target.checked })}
+                        />
+                        Opções com faixa de peso
+                      </label>
+                    ) : (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          className="interruptor"
+                          checked={g.hasPdv}
+                          onChange={(e) => setGroup(gi, { hasPdv: e.target.checked })}
+                        />
+                        Cada opção tem código PDV
+                      </label>
+                    )}
+                  </div>
                 </div>
               )}
 
