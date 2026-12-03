@@ -52,3 +52,45 @@ export function Voltar({ href, para }: { href: string; para: string }) {
     </a>
   );
 }
+
+/** Remover de uma lista (RF84): círculo vermelho com menos, alvo de toque de 44px. */
+export function Remover({ acao, rotulo, onClick }: { acao: string; rotulo: string; onClick: () => void }) {
+  return (
+    <button type="button" className="remover" onClick={onClick} aria-label={`${acao} ${rotulo}`} title={acao}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" fill="currentColor" />
+        <path d="M7.5 12h9" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    </button>
+  );
+}
+
+/** Seta simples para reordenar: só o traço, sem botão desenhado em volta (RF89). */
+export function SetaSimples({ dir, label, onClick }: { dir: 'subir' | 'descer'; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="seta-simples" aria-label={label} title={label} onClick={onClick}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+        <path
+          d={dir === 'subir' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+}
+
+/** Incluir numa lista (RF86): círculo verde com mais, par do Remover. `titulo` é a dica do mouse. */
+export function Adicionar({ rotulo, titulo = 'Adicionar', onClick }: { rotulo: string; titulo?: string; onClick: () => void }) {
+  return (
+    <button type="button" className="adicionar" onClick={onClick} aria-label={rotulo} title={titulo}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" fill="currentColor" />
+        <path d="M12 7.5v9M7.5 12h9" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    </button>
+  );
+}

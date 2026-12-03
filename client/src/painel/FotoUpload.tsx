@@ -70,9 +70,69 @@ export function FotoUpload({
       </label>
       {value && (
         <button type="button" className="link" onClick={() => onChange(null)}>
-          Remover
+          Tirar foto
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Foto de uma opção no editor enxuto (RF90): a própria miniatura envia ou troca a foto, e um ×
+ * pequeno tira a foto. Fica separado do remover da opção, que é o ícone vermelho da linha.
+ */
+export function FotoMiniatura({
+  value,
+  onChange,
+  onError,
+  onBusy,
+  nome,
+}: {
+  value: string | null;
+  onChange: (url: string | null) => void;
+  onError: (e: unknown) => void;
+  onBusy?: (busy: boolean) => void;
+  /** Nome da opção, para os rótulos lidos pelos leitores de tela. */
+  nome: string;
+}) {
+  const { enviando, enviar } = useEnvioFoto(onChange, onError, onBusy);
+  return (
+    <span className="foto-mini">
+      <label className="foto-mini__alvo" title={value ? 'Trocar foto' : 'Enviar foto'}>
+        {value ? (
+          <img className="thumb" src={value} alt="" />
+        ) : (
+          <span className="thumb thumb--empty foto-mini__vazia" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path
+                d="M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+        )}
+        {enviando && <span className="foto-mini__enviando">Enviando…</span>}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          disabled={enviando}
+          aria-label="Foto da opção"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void enviar(file);
+          }}
+        />
+      </label>
+      {value && !enviando && (
+        <button type="button" className="foto-mini__tirar" aria-label={`Tirar a foto de ${nome || 'opção'}`} onClick={() => onChange(null)}>
+          ×
+        </button>
+      )}
+    </span>
   );
 }

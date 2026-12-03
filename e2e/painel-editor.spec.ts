@@ -1,0 +1,61 @@
+// Editor de produto enxuto (RF90; C199): uma linha por opção, descrição sob demanda, ajustes do
+// grupo recolhidos e as ações no fim da tela, sem barra fixa.
+import { expect, test, type Page } from '@playwright/test';
+import { entrarNoPainel } from './ajuda';
+
+const conteudo = (page: Page) => page.locator('.painel__main');
+
+type Opcao = { name: string; description: string | null };
+type Grupo = { name: string; options: Opcao[] };
+
+test('C199: cada opção numa linha, ajustes recolhidos e as ações no fim da tela', async ({ page }) => {
+  await entrarNoPainel(page);
+  const lista = await (await page.request.get('/api/painel/catalogo/produtos')).json();
+  const torta = lista.find((p: { name: string }) => p.name === 'Torta de Nozes');
+  const cadastro = await (await page.request.get(`/api/painel/catalogo/produtos/${torta.id}/cadastro`)).json();
+  const sabor: Grupo = cadastro.groups.find((g: Grupo) => g.name === 'Estilo');
+  const comDescricao = cadastro.groups.flatMap((g: Grupo) => g.options).filter((o: Opcao) => o.description).length;
+
+  await page.goto(`/painel/#produto/${torta.id}`);
+  await expect(conteudo(page).getByRole('link', { name: 'Voltar para Produtos' })).toBeVisible();
+
+  // Descrição só aparece aberta nas opções que já têm uma; nas outras, abre pelo botão.
+  const descricoes = conteudo(page).getByRole('textbox', { name: /^Descrição da opção/ });
+  await expect(descricoes).toHaveCount(comDescricao);
+  const semDesc = sabor.options.find((o) => !o.description)!;
+  await conteudo(page).getByRole('button', { name: `Descrição de ${semDesc.name}` }).click();
+  await expect(conteudo(page).getByRole('textbox', { name: `Descrição da opção ${semDesc.name}` })).toBeVisible();
+
+  // Ajustes do grupo recolhidos num resumo, abertos com um toque.
+  const ajustes = conteudo(page).getByRole('button', { name: /^Ajustes do grupo Estilo/ });
+  await expect(ajustes).toHaveAttribute('aria-expanded', 'false');
+  await expect(ajustes).toContainText(/Escolhe/);
+  await expect(conteudo(page).getByLabel('Escolhas mín.')).toHaveCount(0);
+  await ajustes.click();
+  await expect(ajustes).toHaveAttribute('aria-expanded', 'true');
+  await expect(conteudo(page).getByLabel('Escolhas mín.')).toHaveCount(1);
+
+  // Remover a opção é o ícone vermelho, com nome próprio; tirar a foto é outra coisa.
+  const opcao = sabor.options[0]!.name;
+  await expect(conteudo(page).getByRole('button', { name: `Remover opção ${opcao}` })).toBeVisible();
+  await expect(conteudo(page).getByRole('button', { name: 'Remover', exact: true })).toHaveCount(0);
+
+  // Ações no fim, na ordem, e nenhuma barra fixa.
+  const adicionarGrupo = conteudo(page).getByRole('button', { name: '+ Adicionar grupo' });
+  const salvar = conteudo(page).getByRole('button', { name: 'Salvar', exact: true });
+  const cancelar = conteudo(page).getByRole('button', { name: 'Cancelar', exact: true });
+  const excluir = conteudo(page).getByRole('button', { name: 'Excluir produto' });
+  const y = async (l: typeof salvar) => (await l.boundingBox())!.y;
+  await salvar.scrollIntoViewIfNeeded();
+  expect(await y(salvar)).toBeGreaterThan(await y(adicionarGrupo));
+  expect(await y(cancelar)).toBeGreaterThan(await y(salvar));
+  expect(await y(excluir)).toBeGreaterThan(await y(cancelar));
+  expect(await salvar.evaluate((b) => getComputedStyle(b.closest('.editor__acoes-fim') ?? b).position)).not.toBe('fixed');
+  await expect(page.locator('.editor__bar')).toHaveCount(0);
+
+  // Num produto novo, o botão é "Criar produto" e não há Excluir.
+  await page.goto('/painel/#produto/novo');
+  await conteudo(page).getByRole('button', { name: /Unidade simples/ }).click();
+  await expect(conteudo(page).getByRole('button', { name: 'Criar produto' })).toBeVisible();
+  await expect(conteudo(page).getByRole('button', { name: 'Excluir produto' })).toHaveCount(0);
+});
