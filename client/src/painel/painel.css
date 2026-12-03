@@ -2669,3 +2669,45 @@ button.prow__editar {
 .ajuda__texto {
   pointer-events: none;
 }
+
+/* ---------- Datas especiais e listas da Agenda (RF96) ---------- */
+.agenda__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+.agenda__cabeca h2 {
+  margin: 0;
+}
+.agenda__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.agenda__resumo {
+  display: block;
+}
+.agenda__selo {
+  margin-top: 0.15rem;
+}
+.agenda__selo .tag {
+  align-self: center;
+}
+.agenda__rotulo {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: bold;
+}
+.agenda__list li .remover {
+  margin: -0.5rem -0.5rem -0.5rem 0;
+}
+.agenda__list li .prow__editar {
+  margin-right: -0.5rem;
+}
+.agenda__block > .segmentado {
+  margin-bottom: 0.75rem;
+}

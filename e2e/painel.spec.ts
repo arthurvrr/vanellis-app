@@ -82,7 +82,7 @@ test('G22: salvar o produto volta à lista sem perguntar nada', async ({ page })
 });
 
 test('C123: data especial sem prazo é salva com o aviso da véspera; o prazo depois da data é recusado', async ({ page }) => {
-  await entrarNoPainel(page, '#agenda/especiais');
+  await entrarNoPainel(page, '#agenda/especiais/nova');
   const data = diaBrasilia(50);
   try {
     await page.locator('#es-data').fill(data);
@@ -97,6 +97,8 @@ test('C123: data especial sem prazo é salva com o aviso da véspera; o prazo de
     await expect(page.getByText('Data especial cadastrada.')).toBeVisible();
     const item = page.locator('#agenda-especiais li').filter({ hasText: 'Data C123' });
     await expect(item).toContainText('(véspera)');
+    // O aviso fica no selo, com a explicação no "?" (RF96).
+    await expect(item).toContainText('sem prazo');
     await expect(item).toContainText('Sem prazo, qualquer produto do site');
   } finally {
     await page.request.delete(`/api/painel/agenda/datas-especiais/${data}`, { data: {} });
@@ -189,18 +191,18 @@ test('C127: editar o prazo de uma data especial sem removê-la; o modo de horár
   try {
     await page.reload();
     const [, mes, dia] = data.split('-');
-    await page.getByRole('button', { name: `Editar ${dia}/${mes}/${data.slice(0, 4)}` }).click();
+    await page.getByRole('link', { name: `Editar ${dia}/${mes}/${data.slice(0, 4)}` }).click();
     await expect(page.locator('#es-data')).toBeDisabled();
     await expect(page.locator('#es-nome')).toHaveValue('Data C127');
     await page.locator('#es-prazo').fill(novoPrazo);
-    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Data especial atualizada.')).toBeVisible();
 
     const agenda = await (await api.get('/api/painel/agenda')).json();
     const salva = agenda.specialDates.find((s: { date: string }) => s.date === data);
     expect(salva).toMatchObject({ name: 'Data C127', deadline: novoPrazo, chooseTime: true, window: { start: '08:00', end: '12:00' } });
-    // O formulário volta a cadastrar.
-    await expect(page.getByRole('button', { name: 'Cadastrar' })).toBeVisible();
+    // Salvar volta para a lista das datas especiais.
+    await expect(page).toHaveURL(/#agenda\/especiais$/);
   } finally {
     await api.delete(`/api/painel/agenda/datas-especiais/${data}`, { data: {} });
   }
