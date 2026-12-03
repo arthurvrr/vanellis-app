@@ -2532,3 +2532,140 @@ button.prow__editar {
 .precos .check-ajuda h2 {
   margin: 0;
 }
+
+/* ---------- Início e Avisos em listas (RF95) ---------- */
+.linha--chave {
+  justify-content: space-between;
+  min-height: 3.25rem;
+}
+.linha--chave:hover {
+  background: none;
+}
+.linha--chave .check-ajuda {
+  font-weight: 500;
+}
+.linha__nome {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+/* O efeito no site de um interruptor ligado, ou o atraso de uma revisão: em texto, não só na cor. */
+.linha__efeito {
+  font-size: 0.85rem;
+  color: var(--p-alerta);
+}
+.linha--vencida {
+  justify-content: space-between;
+  padding-left: 3.4rem;
+}
+.linha--vencida .linha__nome {
+  flex: 1;
+}
+/* Revisado e Ciente: botão pequeno, na própria linha. */
+.revisado {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--p-borda-forte);
+  border-radius: 999px;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.revisado:hover {
+  background: var(--p-superficie-2);
+}
+.aviso-linha {
+  display: flex;
+  align-items: center;
+}
+.lista-grupo__linhas li.aviso-linha + li.aviso-linha {
+  border-top: 1px solid var(--p-borda);
+}
+.lista-grupo__linhas li + li .aviso-linha__corpo {
+  border-top: 0;
+}
+.aviso-linha__corpo {
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+}
+.aviso-linha__texto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.aviso-linha__texto strong {
+  font-weight: 600;
+}
+.aviso-linha__detalhe {
+  font-size: 0.85rem;
+  color: var(--p-texto-2);
+}
+.aviso-linha__gravidade {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.aviso-linha__gravidade--vermelho {
+  color: var(--p-perigo);
+}
+.aviso-linha__gravidade--amarelo {
+  color: var(--p-alerta);
+}
+.aviso-linha__gravidade--azul {
+  color: var(--p-info);
+}
+.aviso-linha__icone {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+}
+.aviso-linha__icone--vermelho {
+  color: var(--p-perigo);
+  background: var(--p-perigo-fundo);
+}
+.aviso-linha__icone--amarelo {
+  color: var(--p-alerta);
+  background: var(--p-alerta-fundo);
+}
+.aviso-linha__icone--azul {
+  color: var(--p-info);
+  background: var(--p-info-fundo);
+}
+.aviso-linha__corpo .linha__seta {
+  align-self: center;
+}
+.aviso-linha__acoes {
+  display: inline-flex;
+  gap: 0.4rem;
+  padding: 0 0.9rem 0 0.25rem;
+}
+.lista-grupo__titulo-ajuda {
+  margin-left: 1rem;
+}
+.lista-grupo__titulo-ajuda .lista-grupo__titulo {
+  margin: 0;
+}
+.avisos__ok {
+  margin: 0;
+  padding: 0.9rem;
+  border-radius: 12px;
+  background: var(--p-superficie);
+  box-shadow: var(--p-sombra-1);
+}
+/* O balão só mostra texto: não segura o mouse nem cobre o "?" da linha de baixo. */
+.ajuda__texto {
+  pointer-events: none;
+}

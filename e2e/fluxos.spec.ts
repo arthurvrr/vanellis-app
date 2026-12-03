@@ -140,8 +140,9 @@ test('4. reajuste de preço no painel aparece no cardápio', async ({ page }) =>
 test('5. pedidos pausados no painel bloqueiam o envio no site', async ({ page }) => {
   await entrarNoPainel(page, '#inicio');
   await page.getByRole('switch', { name: 'Pausar pedidos' }).check();
-  await expect(page.getByRole('region', { name: 'Avisos' }).getByText('Pedidos pausados')).toBeVisible();
   try {
+    // O Início escreve o efeito embaixo do interruptor (RF95).
+    await expect(page.getByText('Pedidos pausados no site')).toBeVisible();
     await adicionar(page, 'salgados', 'Coxinha');
     await page.goto('/#dados');
     await expect(page.getByText('No momento a padaria não está recebendo novos pedidos')).toBeVisible();

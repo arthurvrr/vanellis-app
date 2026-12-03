@@ -34,7 +34,8 @@ test('C142: o sino conta os avisos e a tela Avisos lista cada um com o atalho', 
   await expect(sino(page)).toContainText(String(antes + 1));
   const item = agora(page).getByRole('listitem').filter({ hasText: 'Preços ocultos' });
   await expect(item).toContainText('O cardápio do site está sem valores.');
-  await item.getByRole('link', { name: 'Mostrar preços' }).click();
+  // A linha inteira leva ao atalho (RF95), com o nome dele.
+  await item.getByRole('link', { name: /Mostrar preços/ }).click();
   await expect(page).toHaveURL(/#inicio$/);
   await expect(page.getByRole('switch', { name: 'Ocultar preços' })).toBeChecked();
 });
@@ -61,10 +62,11 @@ test('C143: o Início resume os avisos, mantém os interruptores e leva para a t
 }) => {
   await entrarNoPainel(page, '#inicio');
   await page.getByRole('switch', { name: 'Pausar pedidos' }).check();
-  const resumo = page.getByRole('region', { name: 'Avisos' });
-  await expect(resumo.getByText('Pedidos pausados')).toBeVisible();
+  // Em Pendências, a linha Avisos resume e leva à tela (RF95).
+  const resumo = page.getByRole('group', { name: 'Pendências' });
+  await expect(page.getByText('Pedidos pausados no site')).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Pausar pedidos' })).toBeChecked();
-  await resumo.getByRole('link', { name: /Ver todos os avisos/ }).click();
+  await resumo.getByRole('link', { name: /^Avisos/ }).click();
   await expect(page).toHaveURL(/#avisos$/);
   await expect(historico(page).getByText(/Pedidos pausados por e2e/)).toBeVisible();
 });
