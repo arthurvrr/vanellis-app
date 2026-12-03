@@ -2236,3 +2236,208 @@
     margin-left: 0;
   }
 }
+
+/* ---------- Categorias (RF93) ---------- */
+.toolbar__ajuda {
+  flex: 1 1 20rem;
+  margin: 0;
+  align-self: center;
+}
+/* Sem capa: ícone neutro do tamanho da miniatura, em vez de um espaço vazio. */
+.thumb--icone {
+  display: inline-grid;
+  place-items: center;
+  color: var(--p-texto-2);
+  background: var(--p-superficie-2);
+}
+.editor-categoria {
+  max-width: 56rem;
+}
+.editor-categoria .field input:not([type='checkbox']):not([type='date']) {
+  width: 100%;
+  box-sizing: border-box;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  border: 1px solid var(--p-borda-forte);
+  border-radius: 10px;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+}
+.editor-categoria .lista-grupo__titulo {
+  margin-top: 1.25rem;
+}
+/* Seções: linhas finas, como as opções de um grupo no editor de produto. */
+.secoes__lista {
+  border-radius: 12px;
+  background: var(--p-superficie-2);
+  overflow: hidden;
+}
+.secao {
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  min-height: 3rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.9rem;
+  border-bottom: 0;
+}
+.secao + .secao {
+  border-top: 1px solid var(--p-borda);
+}
+.secao__nome {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.secao__conta {
+  font-size: 0.85rem;
+  color: var(--p-texto-2);
+  white-space: nowrap;
+}
+.secao .remover {
+  margin: 0;
+}
+.secao__form {
+  flex: 1;
+  flex-wrap: nowrap;
+}
+.secao__form input,
+.secao__nova input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  border: 1px solid var(--p-borda-forte);
+  border-radius: 10px;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+}
+.secao__nova {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+@media (max-width: 560px) {
+  .secao__conta {
+    display: none;
+  }
+}
+/* O lápis de renomear é um botão, e não um link: sem a borda e o fundo padrão de botão. */
+button.prow__editar {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* Ícone de ajuda (RF93): "?" discreto; a explicação abre ao passar o mouse ou tocar. */
+.check-ajuda {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.ajuda {
+  position: relative;
+  display: inline-flex;
+}
+.ajuda__botao {
+  display: inline-grid;
+  place-items: center;
+  /* Mais estreito que alto: o círculo fica perto do texto, e a altura mantém o alvo de toque. */
+  width: 1.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-texto-2);
+  font: inherit;
+  font-size: 0.65rem;
+  font-weight: 700;
+  cursor: help;
+}
+.ajuda__botao::before {
+  content: '';
+  position: absolute;
+  width: 1rem;
+  height: 1rem;
+  border: 1.25px solid currentColor;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ajuda__botao:hover,
+.ajuda__botao[aria-expanded='true'] {
+  color: var(--p-texto);
+}
+.ajuda__texto {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  top: calc(100% - 0.25rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(18rem, 80vw);
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: var(--p-texto);
+  color: var(--p-superficie);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  box-shadow: var(--p-sombra-1);
+}
+.ajuda:hover .ajuda__texto,
+.ajuda__texto--aberta {
+  display: block;
+}
+/* Desistir de uma edição em linha: círculo cinza com x, par do Confirmar (verde). */
+.desistir {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--p-texto-2);
+  cursor: pointer;
+}
+.desistir:hover {
+  background: var(--p-superficie-2);
+}
+/* Renomear seção: campo mais curto e os ícones à direita, afastados dele. */
+.secao__form input {
+  flex: 0 1 22rem;
+}
+.secao__confirmar {
+  display: inline-flex;
+  margin-left: auto;
+  padding-left: 1rem;
+}
+.secao__form {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .secao__confirmar {
+    padding-left: 0.5rem;
+  }
+}
+/* Em tela estreita, o balão ocupa a largura da linha, logo abaixo dela, sem passar das bordas. */
+@media (max-width: 560px) {
+  .check-ajuda {
+    position: relative;
+  }
+  .ajuda {
+    position: static;
+  }
+  .ajuda__texto {
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}

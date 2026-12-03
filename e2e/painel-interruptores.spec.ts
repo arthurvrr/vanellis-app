@@ -26,7 +26,7 @@ test('C187: nas telas do painel, ligar e desligar é sempre um interruptor', asy
   await page.getByRole('button', { name: 'Sair' }).click({ trial: true });
 
   await page.goto('/painel/#categorias');
-  await page.getByRole('button', { name: 'Nova categoria' }).click();
+  await page.getByRole('link', { name: 'Nova categoria' }).click();
   await expect(conteudo(page).getByRole('switch', { name: /Cardápio especial/ })).toBeVisible();
   await expect(conteudo(page).getByRole('checkbox')).toHaveCount(0);
 
