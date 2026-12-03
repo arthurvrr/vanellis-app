@@ -50,7 +50,7 @@ const SECOES: Secao[] = [
     href: '#produtos',
     icone: <Icone d="M3 7l9-4 9 4-9 4-9-4zm0 0v10l9 4 9-4V7M12 11v10" />,
     itens: [
-      { nome: 'Lista de produtos', href: '#produtos' },
+      { nome: 'Lista de produtos', href: '#produtos/lista' },
       { nome: 'Categorias', href: '#categorias' },
       { nome: 'Novo produto', href: '#produto/novo' },
       { nome: 'Preços', href: '#precos' },
@@ -218,7 +218,7 @@ export function PainelApp() {
   const secaoAtual = secaoDaTela(atual);
   const subAtivo = (href: string) =>
     hash === href ||
-    (href === '#produtos' && (hash === '#produtos-sem-pdv' || hash === '')) ||
+    (href === '#produtos/lista' && hash === '#produtos-sem-pdv') ||
     (hash === '' && href === '#inicio');
 
   const totalAvisos = avisos?.sino.total ?? 0;

@@ -23,7 +23,7 @@ const TELAS: Entrada[] = [
   {
     title: 'Lista de produtos',
     section: 'Produtos',
-    href: '#produtos',
+    href: '#produtos/lista',
     keywords: 'disponibilidade esgotado acabou ligar desligar ordem excluir cardápio',
   },
   { title: 'Produtos sem código PDV', section: 'Produtos', href: '#produtos-sem-pdv', keywords: 'pdv código caixa' },

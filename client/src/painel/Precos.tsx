@@ -9,6 +9,7 @@ import {
 } from '@vanellis/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
+import { Voltar } from './ListaAgrupada';
 import { avisarAoSair } from './saida';
 
 // Tela Preços (etapa 4: RF31; cenários C62–C66). Todos os preços numa lista, editáveis na
@@ -109,6 +110,7 @@ export function Precos({ onAuthError }: { onAuthError: (e: unknown) => boolean }
 
   return (
     <section className="painel__page precos" aria-labelledby="precos-title">
+      <Voltar href="#produtos" para="Produtos" />
       <h2 id="precos-title">Preços</h2>
       <p className="field__help precos__ajuda">
         Reajuste os valores e salve tudo de uma vez. Para mudar as opções de um produto, ou se uma opção troca ou soma

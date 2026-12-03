@@ -195,7 +195,7 @@ test('pelo painel: o editor acrescenta e tira cardápios; excluir um cardápio d
     expect(panetone.categoryIds).toEqual([]);
 
     // Os sem cardápio aparecem num grupo próprio da lista de produtos.
-    await page.goto('/painel/#produtos');
+    await page.goto('/painel/#produtos/lista');
     const sem = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sem cardápio' }) });
     await expect(sem.getByText('Chester E2E')).toBeVisible();
     await expect(sem.getByText('Panetone E2E')).toBeVisible();

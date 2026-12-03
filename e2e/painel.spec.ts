@@ -36,7 +36,7 @@ test('G21: seção da agenda com mudança não salva pergunta antes de ir a outr
 });
 
 test('G22: produto editado sem salvar, clique em Agenda: pergunta antes de sair', async ({ page }) => {
-  await entrarNoPainel(page, '#produtos');
+  await entrarNoPainel(page, '#produtos/lista');
   const lista = await (await page.request.get('/api/painel/catalogo/produtos')).json();
   const coxinha = lista.find((p: { name: string }) => p.name === 'Coxinha');
   await page.locator(`a[href="#produto/${coxinha.id}"]`).click();
@@ -59,7 +59,7 @@ test('G22: produto editado sem salvar, clique em Agenda: pergunta antes de sair'
 });
 
 test('G22: salvar o produto volta à lista sem perguntar nada', async ({ page }) => {
-  await entrarNoPainel(page, '#produtos');
+  await entrarNoPainel(page, '#produtos/lista');
   const api = page.request;
   const lista = await (await api.get('/api/painel/catalogo/produtos')).json();
   const coxinha = lista.find((p: { name: string }) => p.name === 'Coxinha');
@@ -74,7 +74,7 @@ test('G22: salvar o produto volta à lista sem perguntar nada', async ({ page })
     await page.getByLabel('Nome', { exact: true }).fill('Coxinha G22');
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Coxinha G22 salvo.')).toBeVisible();
-    await expect(page).toHaveURL(/#produtos$/);
+    await expect(page).toHaveURL(/#produtos\/lista$/);
     expect(perguntou).toBe(false);
   } finally {
     await api.put(`/api/painel/catalogo/produtos/${coxinha.id}`, { data: original });
@@ -110,7 +110,7 @@ const PNG = Buffer.from(
 );
 
 test('foto de um sabor: durante o envio não dá para salvar, e a foto fica gravada no sabor', async ({ page }) => {
-  await entrarNoPainel(page, '#produtos');
+  await entrarNoPainel(page, '#produtos/lista');
   const api = page.request;
   const lista = await (await api.get('/api/painel/catalogo/produtos')).json();
   const torta = lista.find((p: { name: string }) => p.name === 'Torta Baixa');
@@ -153,7 +153,7 @@ test('foto grande do celular é reduzida no navegador antes do envio, e passa me
     .toBuffer();
   expect(grande.length).toBeGreaterThan(10 * 1024 * 1024);
 
-  await entrarNoPainel(page, '#produtos');
+  await entrarNoPainel(page, '#produtos/lista');
   const api = page.request;
   const lista = await (await api.get('/api/painel/catalogo/produtos')).json();
   const torta = lista.find((p: { name: string }) => p.name === 'Torta Baixa');

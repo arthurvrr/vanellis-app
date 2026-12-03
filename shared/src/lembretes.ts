@@ -22,7 +22,7 @@ export const REMINDERS: {
     label: 'Produtos do cardápio',
     help: 'Conferir o que entrou e saiu de linha e a disponibilidade.',
     defaultDays: 7,
-    href: '#produtos',
+    href: '#produtos/lista',
     screen: 'Lista de produtos',
   },
   {

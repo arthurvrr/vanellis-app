@@ -366,7 +366,8 @@ export function ProdutoEditor({
 
   return (
     <section className={verPrevia ? 'painel__page editor editor--previa' : 'painel__page editor'} aria-labelledby="editor-title">
-      <Voltar href="#produtos" para="Produtos" />
+      {/* O produto vem da lista: volta para ela, e não para o começo de Produtos (RF92). */}
+      <Voltar href="#produtos/lista" para="Lista de produtos" />
       {aviso && (
         <p className="form-ok agenda__msg" role="status">
           {aviso}
