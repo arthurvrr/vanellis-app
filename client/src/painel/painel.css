@@ -601,7 +601,7 @@
 /* Editor de produto (etapa 3) */
 .editor {
   max-width: 56rem;
-  padding-bottom: 9rem;
+  padding-bottom: 2rem;
 }
 .editor__head {
   display: flex;
@@ -655,11 +655,15 @@
 .nfield input {
   flex: 1;
   min-width: 0;
+  box-sizing: border-box;
   border: 0;
-  padding: 0.5rem 0.6rem;
+  padding: 0 0.6rem;
   font: inherit;
   font-weight: normal;
-  min-height: 2.5rem;
+  height: calc(2.5rem - 2px);
+}
+.nfield > input {
+  height: 2.5rem;
 }
 .nfield > input {
   border: 1px solid var(--p-borda-forte);
@@ -693,74 +697,185 @@
 }
 .grupo {
   margin-top: 1rem;
-  padding: 0.85rem;
+  padding: 0.75rem 0.85rem;
   border: 1px solid var(--p-borda);
   border-radius: 14px;
   background: var(--p-superficie-2);
 }
 .grupo__head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.25rem;
 }
-.grupo__name {
-  flex: 1 1 14rem;
-  margin: 0;
+.grupo__nome {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 2.5rem;
+  font: inherit;
+  font-weight: 600;
+  padding: 0 0.6rem;
+  border: 1px solid var(--p-borda-forte);
+  border-radius: 10px;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+}
+/* Ajustes do grupo recolhidos (RF90): uma linha com o resumo; abre com um toque. */
+.grupo__ajustes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.5rem;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--p-superficie);
+  color: var(--p-texto-2);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+.grupo__ajustes:hover {
+  color: var(--p-texto);
 }
 .grupo__traits {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0 0.25rem;
+}
+.grupo__campos {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.75rem;
-  margin-top: 0.75rem;
 }
-.grupo__traits > label:first-child {
+.grupo__chaves {
+  display: grid;
+  justify-items: start;
+}
+.grupo__campos > label:first-child {
   display: grid;
   gap: 0.25rem;
   font-size: 0.85rem;
   font-weight: bold;
 }
 .grupo__traits select {
+  box-sizing: border-box;
+  height: 2.5rem;
   font: inherit;
   font-weight: normal;
-  padding: 0.45rem 0.5rem;
+  padding: 0 0.5rem;
   border: 1px solid var(--p-borda-forte);
   border-radius: 10px;
-  min-height: 2.5rem;
   background: var(--p-superficie);
+  color: var(--p-texto);
 }
 .grupo__traits .nfield {
   width: 7rem;
 }
+.grupo__fim {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 0 0.25rem;
+  padding-top: 0.75rem;
+}
+/* Excluir o grupo (RF90): ícone e texto em vermelho, discreto, no fim do grupo. */
+.grupo__excluir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--p-perigo);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.grupo__excluir:hover {
+  background: var(--p-perigo-fundo);
+}
+/* Opções em linhas finas dentro de um bloco, como a lista de produtos (RF90). */
 .opcoes {
   list-style: none;
-  margin: 0.5rem 0;
+  margin: 0.5rem 0 0;
   padding: 0;
-  display: grid;
-  gap: 0.4rem;
-}
-.opcao {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.6rem;
-  padding: 0.55rem;
   border-radius: 12px;
   background: var(--p-superficie);
-  border: 1px solid var(--p-borda);
+  overflow: hidden;
+}
+.opcoes:empty {
+  display: none;
+}
+.opcao {
+  padding: 0.4rem 0.6rem;
+}
+.opcao + .opcao {
+  border-top: 1px solid var(--p-borda);
+}
+.opcao__linha,
+.opcoes__cabeca {
+  display: grid;
+  grid-template-columns: var(--opcao-colunas);
+  align-items: center;
+  column-gap: 0.5rem;
+}
+/* Rótulos dos campos, uma vez só por grupo, em cima da coluna de cada campo. */
+.opcoes__cabeca {
+  margin: 0.6rem 0 -0.3rem;
+  padding: 0 0.6rem;
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: var(--p-texto-2);
 }
 .opcao__name {
-  flex: 1 1 10rem;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 2.25rem;
   font: inherit;
-  padding: 0.5rem 0.6rem;
+  padding: 0 0.6rem;
   border: 1px solid var(--p-borda-forte);
   border-radius: 10px;
-  min-height: 2.5rem;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+}
+.opcao .nfield {
+  min-width: 0;
+}
+.opcao .nfield input {
+  box-sizing: border-box;
+  height: calc(2.25rem - 2px);
+  min-height: 0;
+  padding: 0 0.6rem;
+}
+.opcao .nfield > input {
+  height: 2.25rem;
+}
+.opcao__acoes {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+}
+.opcao__acoes .interruptor {
+  margin-right: 0.25rem;
+}
+.opcao__acoes .seta-simples[aria-pressed='true'] {
+  color: var(--p-texto);
 }
 .opcao__desc {
-  flex: 1 1 100%;
+  display: block;
+  width: 100%;
   box-sizing: border-box;
+  margin: 0.4rem 0 0.1rem;
   font: inherit;
   font-size: 0.9rem;
   padding: 0.45rem 0.6rem;
@@ -768,13 +883,90 @@
   border-radius: 10px;
   resize: vertical;
   min-height: 2.5rem;
+  background: var(--p-superficie);
+  color: var(--p-texto);
 }
-.opcao .nfield {
-  width: 7.5rem;
+/* Foto da opção (RF90): a miniatura envia ou troca; o × pequeno tira. */
+.foto-mini {
+  position: relative;
+  display: inline-flex;
+  flex: none;
 }
-.opcao__on {
-  min-height: 2.5rem;
+.foto-mini__alvo {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
 }
+.foto-mini .thumb {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 8px;
+}
+.foto-mini__vazia {
+  display: inline-grid;
+  place-items: center;
+  border: 1px dashed var(--p-borda-forte);
+  color: var(--p-texto-2);
+  box-sizing: border-box;
+}
+.foto-mini__enviando {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.6rem;
+}
+.foto-mini__tirar {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.1rem;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--p-texto-2);
+  color: var(--p-superficie);
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+/* Celular: a grade não cabe. Nome (com a foto) numa linha; os campos do grupo lado a lado na
+   de baixo, cada um com o rótulo pequeno em cima, já que o cabeçalho some; as ações por último. */
+@media (max-width: 560px) {
+  .opcoes__cabeca {
+    display: none;
+  }
+  .opcao__linha {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .opcao__name {
+    flex: 1 1 calc(100% - 3rem);
+  }
+  .opcao .nfield {
+    flex: 1 1 40%;
+    gap: 0.15rem;
+  }
+  .opcao .nfield > .sr-only {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    font-size: 0.7rem;
+    color: var(--p-texto-2);
+  }
+  .opcao__acoes {
+    margin-left: auto;
+  }
+}
+
 .foto {
   display: flex;
   align-items: center;
@@ -784,6 +976,8 @@
 .foto__btn {
   display: inline-flex;
   align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
   cursor: pointer;
 }
 .foto--compact .thumb {
@@ -794,39 +988,12 @@
   min-height: 2.5rem;
   padding: 0 0.75rem;
 }
-.editor__bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 5;
-  padding: 0.75rem 1rem;
-  background: var(--p-superficie);
-  border-top: 1px solid var(--p-borda);
-  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.12);
-}
-/* No computador, a barra de salvar começa depois da barra lateral, aberta ou recolhida (RF79, RF80). */
-@media (min-width: 901px) {
-  .editor__bar {
-    left: 16rem;
-  }
-  .painel--recolhida .editor__bar {
-    left: 4.5rem;
-  }
-}
-.editor__bar > * {
-  max-width: 56rem;
-  margin-left: auto;
-  margin-right: auto;
-}
 .editor__errors,
 .editor__warnings {
   list-style: none;
-  margin: 0 auto 0.5rem;
+  margin: 0;
   padding: 0;
-  max-height: 6.5rem;
-  overflow-y: auto;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
 }
 .editor__errors {
   color: var(--p-perigo);
@@ -841,16 +1008,14 @@
   content: '! ';
   font-weight: bold;
 }
-.editor__actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 1rem;
+.editor__acoes-fim {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
 }
-.editor__actions .add {
-  flex: 0 0 auto;
-  padding: 0 1.5rem;
+.editor__salvar {
   min-height: 2.75rem;
+  border-radius: 12px;
 }
 .toolbar__new {
   display: inline-flex;
@@ -1936,23 +2101,23 @@
 .toolbar__acoes .switch__btn {
   min-height: 2.6rem;
 }
-/* Excluir no fim do editor (RF89): linha vermelha centralizada, como nos Ajustes do iPhone. */
-.editor__excluir {
-  margin: 1rem 0 0;
-}
-.perigo-linha {
+/* Ações em linha no fim de uma tela (RF89, RF90), como nos Ajustes do iPhone. */
+.linha-acao {
   width: 100%;
   min-height: 2.75rem;
   border: 0;
   border-radius: 12px;
   background: var(--p-superficie);
   box-shadow: var(--p-sombra-1);
-  color: var(--p-perigo);
+  color: var(--p-texto);
   font: inherit;
   cursor: pointer;
 }
-.perigo-linha:hover {
+.linha-acao:hover {
   background: var(--p-superficie-2);
+}
+.linha-acao--perigo {
+  color: var(--p-perigo);
 }
 .cardapios__secao {
   margin-left: 0.4rem;

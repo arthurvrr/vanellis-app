@@ -10,7 +10,7 @@ import {
 } from '@vanellis/shared';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api, type AgendaPainel, type Horario } from './api';
-import { Grupo, Linha, Voltar } from './ListaAgrupada';
+import { Adicionar, Grupo, Linha, Remover, Voltar } from './ListaAgrupada';
 import { avisarAoSair } from './saida';
 
 // Tela Agenda do painel (RF20, RF21, RF22, RF35; cenários C24–C35). Uma lista agrupada leva à
@@ -97,17 +97,6 @@ function proximoPeriodo(periodos: Periodo[]): Periodo[] | null {
 const noDia = (wd: number) => `${wd === 0 || wd === 6 ? 'no' : 'na'} ${DIAS[wd]}`;
 
 /** Botão de incluir (RF86): só o círculo verde com mais, como nas listas do iPhone. */
-function Adicionar({ rotulo, onClick }: { rotulo: string; onClick: () => void }) {
-  return (
-    <button type="button" className="adicionar" onClick={onClick} aria-label={rotulo} title="Adicionar horário">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" fill="currentColor" />
-        <path d="M12 7.5v9M7.5 12h9" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" />
-      </svg>
-    </button>
-  );
-}
-
 /**
  * Horário de cada dia (RF86): os períodos em grade, dois por linha (um no celular), cada um com o
  * botão vermelho de remover, e o botão verde que inclui mais um. Sem período, o dia está fechado.
@@ -123,7 +112,7 @@ function EditorSemana({ value, onChange }: { value: Semana; onChange: (s: Semana
         // O verde fica logo depois do último período, ou ao lado de "Fechado"; some no 4º período.
         const proximo = periodos.length < 4 ? proximoPeriodo(periodos) : null;
         const adicionar = proximo && (
-          <Adicionar rotulo={`Adicionar horário ${noDia(wd)}`} onClick={() => set(proximo)} />
+          <Adicionar rotulo={`Adicionar horário ${noDia(wd)}`} titulo="Adicionar horário" onClick={() => set(proximo)} />
         );
         return (
           <div key={wd} className="week__row" role="group" aria-label={DIAS[wd]}>
@@ -656,17 +645,6 @@ function DatasEspeciais({ agenda, muda, ocupado, marcar }: SecaoProps) {
 }
 
 /** Botão de remover uma linha (RF84): círculo vermelho com traço, como nas listas do iPhone. */
-function Remover({ acao, rotulo, onClick }: { acao: string; rotulo: string; onClick: () => void }) {
-  return (
-    <button type="button" className="remover" onClick={onClick} aria-label={`${acao} ${rotulo}`} title={acao}>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" fill="currentColor" />
-        <path d="M7.5 12h9" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" />
-      </svg>
-    </button>
-  );
-}
-
 /**
  * Horários sem retirada (RF84; C32, C34, C191): num bloco só, as restrições de toda semana e os
  * horários fechados por lotação num dia. Só a tela junta os dois; banco, API e regras continuam

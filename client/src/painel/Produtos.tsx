@@ -2,7 +2,7 @@ import { formatDates, sectionNameProblem, shortDate, specialMenuProblem, type Un
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type CategoriaPainel, type ProdutoLista } from './api';
 import { FotoUpload } from './FotoUpload';
-import { Icone } from './ListaAgrupada';
+import { Icone, LAPIS, SetaSimples, SetaVazia } from './ListaAgrupada';
 import { ProdutoEditor } from './ProdutoEditor';
 
 // Tela Produtos do painel, parte 1 (etapa 3): lista de produtos (RF15, RF53, RF54, RN41) e
@@ -277,25 +277,6 @@ function ListaProdutos({
   );
 }
 
-const LAPIS = 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z';
-
-/** Seta simples do modo Ordenar: só o traço, sem botão desenhado em volta (RF89). */
-function SetaSimples({ dir, label, onClick }: { dir: 'subir' | 'descer'; label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="seta-simples" aria-label={label} title={label} onClick={onClick}>
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-        <path
-          d={dir === 'subir' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </button>
-  );
-}
 
 /** As linhas de um bloco da lista: um cardápio, ou uma seção dele (RF89). */
 function LinhasProdutos({
@@ -338,7 +319,7 @@ function LinhasProdutos({
                     onClick={() => act(() => api.moveProduto(p.id, 'subir', categoryId), setProdutos)}
                   />
                 ) : (
-                  <span className="seta-simples" aria-hidden="true" />
+                  <SetaVazia />
                 )}
                 {pos < lista.length - 1 ? (
                   <SetaSimples
@@ -347,7 +328,7 @@ function LinhasProdutos({
                     onClick={() => act(() => api.moveProduto(p.id, 'descer', categoryId), setProdutos)}
                   />
                 ) : (
-                  <span className="seta-simples" aria-hidden="true" />
+                  <SetaVazia />
                 )}
               </span>
             )

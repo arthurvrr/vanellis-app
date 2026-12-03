@@ -8,9 +8,10 @@ import {
   type ProductForm,
   type TemplateDTO,
 } from '@vanellis/shared';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { api, ApiError, type CategoriaPainel } from './api';
-import { FotoUpload } from './FotoUpload';
+import { FotoMiniatura, FotoUpload } from './FotoUpload';
+import { Adicionar, Icone, LAPIS, Remover, SetaSimples, SetaVazia, Voltar } from './ListaAgrupada';
 import { avisarAoSair, podeSair } from './saida';
 
 const SAIR = 'Sair sem salvar? As mudanças serão perdidas.';
@@ -37,6 +38,7 @@ function NumField({
   suffix,
   integer = false,
   placeholder,
+  compacto = false,
 }: {
   label: string;
   value: number | null;
@@ -45,6 +47,8 @@ function NumField({
   suffix?: string;
   integer?: boolean;
   placeholder?: string;
+  /** Na linha da opção (RF90): o rótulo fica no cabeçalho do grupo e só os leitores de tela o leem aqui. */
+  compacto?: boolean;
 }) {
   const [text, setText] = useState(showNum(value, digits));
   // Reflete mudanças de fora (carregar, modelo) sem atrapalhar a digitação: só reescreve o campo
@@ -57,7 +61,7 @@ function NumField({
   }
   return (
     <label className="nfield">
-      <span>{label}</span>
+      <span className={compacto ? 'sr-only' : undefined}>{label}</span>
       <span className="nfield__box">
         <input
           inputMode={integer ? 'numeric' : 'decimal'}
@@ -93,32 +97,60 @@ function moveItem<T>(list: T[], i: number, d: -1 | 1): T[] {
   return copy;
 }
 
-const Seta = ({ dir, label, onClick }: { dir: -1 | 1; label: string; onClick: () => void }) => (
-  <button type="button" className="icon-btn" aria-label={label} title={label} onClick={onClick}>
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-      <path
-        d={dir < 0 ? 'M6 14l6-6 6 6' : 'M6 10l6 6 6-6'}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  </button>
-);
+/** Resumo dos ajustes de um grupo, mostrado com eles recolhidos (RF90). */
+function resumoGrupo(g: GroupForm, kg: boolean): string {
+  const escolhe =
+    g.minSelect === 0
+      ? `Opcional, até ${g.maxSelect}`
+      : g.minSelect === g.maxSelect
+        ? `Escolhe ${g.minSelect}`
+        : `Escolhe de ${g.minSelect} a ${g.maxSelect}`;
+  const preco =
+    g.priceMode === 'replace' ? 'cada opção tem seu preço' : g.priceMode === 'add' ? 'soma ao preço' : 'não muda o preço';
+  return [
+    escolhe,
+    preco,
+    kg && g.hasWeight && 'faixa de peso',
+    !kg && g.hasPdv && 'PDV por opção',
+    g.controlsImage && 'troca a foto',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const LINHAS = 'M5 7h14M5 12h14M5 17h9';
+const LIXEIRA = 'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3';
+
+/** Rótulos dos campos que cada opção do grupo tem, na ordem da linha (RF90). */
+function camposDaOpcao(g: GroupForm, kg: boolean): string[] {
+  return [
+    g.priceMode && (g.priceMode === 'add' ? 'Soma' : kg ? 'Preço/kg' : 'Preço'),
+    g.hasWeight && kg && 'Peso mín.',
+    g.hasWeight && kg && 'Peso máx.',
+    g.hasPdv && !kg && 'PDV',
+  ].filter((x): x is string => Boolean(x));
+}
+
+/**
+ * Colunas da grade da linha da opção: foto (se o grupo troca a foto), nome, os campos e as ações.
+ * A mesma grade vale para o cabeçalho, então os rótulos ficam em cima de cada campo (RF90).
+ */
+function colunasDaOpcao(g: GroupForm, kg: boolean): CSSProperties {
+  // A coluna das ações tem largura fixa (interruptor, descrição, duas setas e remover): assim o
+  // cabeçalho, que não tem ações, divide as colunas igual às linhas.
+  const colunas = [g.controlsImage && '2.5rem', 'minmax(6rem, 1fr)', ...camposDaOpcao(g, kg).map(() => '6.5rem'), '13.75rem'];
+  return { '--opcao-colunas': colunas.filter(Boolean).join(' ') } as CSSProperties;
+}
 
 // ---------- escolha do modelo (produto novo) ----------
 
 function EscolheModelo({
   categorias,
   onPick,
-  onBack,
 }: {
   categorias: CategoriaPainel[];
   /** `categoryId` null = sem cardápio por enquanto (RF64). */
   onPick: (t: TemplateDTO, categoryId: number | null) => void;
-  onBack: () => void;
 }) {
   const [modelos, setModelos] = useState<TemplateDTO[] | null>(null);
   // '' = sem cardápio por enquanto: o produto fica fora do site até ser vinculado.
@@ -131,9 +163,7 @@ function EscolheModelo({
   }, []);
   return (
     <section className="painel__page editor">
-      <button type="button" className="link" onClick={onBack}>
-        ← Voltar à lista
-      </button>
+      <Voltar href="#produtos" para="Produtos" />
       <h2>Novo produto</h2>
       <div className="field">
         <label htmlFor="novo-cat">Cardápio</label>
@@ -191,6 +221,9 @@ export function ProdutoEditor({
   const [enviandoFotos, setEnviandoFotos] = useState(0);
   const marcarEnvio = useCallback((busy: boolean) => setEnviandoFotos((n) => n + (busy ? 1 : -1)), []);
   const [carregando, setCarregando] = useState(produtoId !== null);
+  // Ajustes de grupo e descrições de opção abertos pelo operador (RF90).
+  const [ajustesAbertos, setAjustesAbertos] = useState<Set<number | string>>(() => new Set());
+  const [descricoesAbertas, setDescricoesAbertas] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     if (produtoId === null) return;
@@ -229,7 +262,6 @@ export function ProdutoEditor({
     return (
       <EscolheModelo
         categorias={categorias}
-        onBack={() => onDone()}
         onPick={(t, categoryId) => {
           const f = productFromTemplate(t, categoryId);
           setForm(f);
@@ -329,9 +361,7 @@ export function ProdutoEditor({
 
   return (
     <section className="painel__page editor" aria-labelledby="editor-title">
-      <button type="button" className="link" onClick={sair}>
-        ← Voltar à lista
-      </button>
+      <Voltar href="#produtos" para="Produtos" />
       {aviso && (
         <p className="form-ok agenda__msg" role="status">
           {aviso}
@@ -534,216 +564,305 @@ export function ProdutoEditor({
         titulo="Opções do produto"
         ajuda="Tamanhos, sabores, estilos e adicionais. Cada grupo vira uma pergunta no card do cliente."
       >
-        {form.groups.map((g, gi) => (
-          <div key={g.id ?? `novo-${gi}`} className="grupo">
-            <div className="grupo__head">
-              <div className="field grupo__name">
-                <label htmlFor={`g-${gi}`}>Grupo</label>
+        {form.groups.map((g, gi) => {
+          const chave = g.id ?? `novo-${gi}`;
+          const aberto = ajustesAbertos.has(chave) || !g.name;
+          return (
+            <div key={chave} className="grupo">
+              <div className="grupo__head">
                 <input
                   id={`g-${gi}`}
+                  className="grupo__nome"
+                  aria-label="Nome do grupo"
                   maxLength={50}
-                  placeholder="Ex: Tamanho"
+                  placeholder="Nome do grupo. Ex: Tamanho"
                   value={g.name}
                   onChange={(e) => setGroup(gi, { name: e.target.value })}
                 />
+                <span className="prow__order">
+                  {gi > 0 ? (
+                    <SetaSimples
+                      dir="subir"
+                      label={`Subir grupo ${g.name}`}
+                      onClick={() => set({ groups: moveItem(form.groups, gi, -1) })}
+                    />
+                  ) : (
+                    <SetaVazia />
+                  )}
+                  {gi < form.groups.length - 1 ? (
+                    <SetaSimples
+                      dir="descer"
+                      label={`Descer grupo ${g.name}`}
+                      onClick={() => set({ groups: moveItem(form.groups, gi, 1) })}
+                    />
+                  ) : (
+                    <SetaVazia />
+                  )}
+                </span>
               </div>
-              <span className="prow__order">
-                {gi > 0 && (
-                  <Seta
-                    dir={-1}
-                    label={`Subir grupo ${g.name}`}
-                    onClick={() => set({ groups: moveItem(form.groups, gi, -1) })}
-                  />
-                )}
-                {gi < form.groups.length - 1 && (
-                  <Seta
-                    dir={1}
-                    label={`Descer grupo ${g.name}`}
-                    onClick={() => set({ groups: moveItem(form.groups, gi, 1) })}
-                  />
-                )}
-              </span>
+
+              {/* Ajustes do grupo recolhidos num resumo; o que menos muda depois de montado (RF90). */}
               <button
                 type="button"
-                className="link link--danger"
-                onClick={() => {
-                  if (!g.options.length || window.confirm(`Remover o grupo ${g.name || ''} e suas opções?`))
-                    set({ groups: form.groups.filter((_, i) => i !== gi) });
-                }}
+                className="grupo__ajustes"
+                aria-expanded={aberto}
+                aria-controls={`g-${gi}-ajustes`}
+                aria-label={`Ajustes do grupo ${g.name}: ${resumoGrupo(g, kg)}`}
+                onClick={() =>
+                  setAjustesAbertos((s) => {
+                    const n = new Set(s);
+                    if (n.has(chave)) n.delete(chave);
+                    else n.add(chave);
+                    return n;
+                  })
+                }
               >
-                Remover grupo
+                <span>{resumoGrupo(g, kg)}</span>
+                {/* O mesmo lápis da lista de produtos: o padrão de "editar" no painel (RF90). */}
+                <Icone d={LAPIS} />
               </button>
-            </div>
-
-            <div className="grupo__traits">
-              <label>
-                Preço das opções
-                <select
-                  value={g.priceMode ?? ''}
-                  onChange={(e) => setGroup(gi, { priceMode: (e.target.value || null) as GroupForm['priceMode'] })}
-                >
-                  <option value="">Não muda o preço</option>
-                  <option value="replace">Cada opção tem seu preço</option>
-                  <option value="add">Soma ao preço (adicional)</option>
-                </select>
-              </label>
-              <NumField
-                label="Escolhas mín."
-                integer
-                digits={0}
-                value={g.minSelect}
-                onChange={(v) => setGroup(gi, { minSelect: v ?? 0 })}
-              />
-              <NumField
-                label="Escolhas máx."
-                integer
-                digits={0}
-                value={g.maxSelect}
-                onChange={(v) => setGroup(gi, { maxSelect: v ?? 1 })}
-              />
-              {kg ? (
-                <label className="check">
-                  <input
-                    type="checkbox" role="switch" className="interruptor"
-                    checked={g.hasWeight}
-                    onChange={(e) => setGroup(gi, { hasWeight: e.target.checked })}
-                  />
-                  Opções com faixa de peso
-                </label>
-              ) : (
-                <label className="check">
-                  <input
-                    type="checkbox" role="switch" className="interruptor"
-                    checked={g.hasPdv}
-                    onChange={(e) => setGroup(gi, { hasPdv: e.target.checked })}
-                  />
-                  Cada opção tem código PDV
-                </label>
-              )}
-              <label className="check">
-                <input
-                  type="checkbox" role="switch" className="interruptor"
-                  checked={g.controlsImage}
-                  onChange={(e) => setGroup(gi, { controlsImage: e.target.checked })}
-                />
-                Troca a foto do produto
-              </label>
-            </div>
-            <p className="field__help">
-              {g.minSelect === 0
-                ? 'Opcional para o cliente.'
-                : `O cliente escolhe ${g.minSelect === g.maxSelect ? g.minSelect : `de ${g.minSelect} a ${g.maxSelect}`}.`}
-            </p>
-
-            <ul className="opcoes">
-              {g.options.map((o, oi) => (
-                <li key={o.id ?? `nova-${oi}`} className="opcao">
-                  <input
-                    className="opcao__name"
-                    aria-label="Nome da opção"
-                    placeholder="Ex: Pequena"
-                    maxLength={50}
-                    value={o.name}
-                    onChange={(e) => setOption(gi, oi, { name: e.target.value })}
-                  />
-                  {g.priceMode && (
-                    <NumField
-                      label={g.priceMode === 'add' ? 'Soma' : kg ? 'Preço/kg' : 'Preço'}
-                      suffix="R$"
-                      value={o.price}
-                      onChange={(v) => setOption(gi, oi, { price: v })}
-                    />
-                  )}
-                  {g.hasWeight && kg && (
-                    <>
-                      <NumField
-                        label="Peso mín."
-                        suffix="kg"
-                        digits={3}
-                        value={o.weightMinKg}
-                        onChange={(v) => setOption(gi, oi, { weightMinKg: v })}
-                      />
-                      <NumField
-                        label="Peso máx."
-                        suffix="kg"
-                        digits={3}
-                        value={o.weightMaxKg}
-                        onChange={(v) => setOption(gi, oi, { weightMaxKg: v })}
-                      />
-                    </>
-                  )}
-                  {g.hasPdv && !kg && (
-                    <label className="nfield">
-                      <span>PDV</span>
-                      <input
-                        maxLength={20}
-                        value={o.pdvCode ?? ''}
-                        onChange={(e) => setOption(gi, oi, { pdvCode: e.target.value || null })}
-                      />
+              {aberto && (
+                <div className="grupo__traits" id={`g-${gi}-ajustes`}>
+                  <div className="grupo__campos">
+                    <label>
+                      Preço das opções
+                      <select
+                        value={g.priceMode ?? ''}
+                        onChange={(e) => setGroup(gi, { priceMode: (e.target.value || null) as GroupForm['priceMode'] })}
+                      >
+                        <option value="">Não muda o preço</option>
+                        <option value="replace">Cada opção tem seu preço</option>
+                        <option value="add">Soma ao preço (adicional)</option>
+                      </select>
                     </label>
-                  )}
-                  {g.controlsImage && (
-                    <FotoUpload
-                      compact
-                      value={o.imageUrl}
-                      onChange={(url) => setOption(gi, oi, { imageUrl: url })}
-                      onError={erro}
-                      onBusy={marcarEnvio}
-                      label="Foto da opção"
+                    <NumField
+                      label="Escolhas mín."
+                      integer
+                      digits={0}
+                      value={g.minSelect}
+                      onChange={(v) => setGroup(gi, { minSelect: v ?? 0 })}
                     />
-                  )}
-                  <label className="check opcao__on">
-                    <input
-                      type="checkbox" role="switch" className="interruptor"
-                      checked={o.available}
-                      onChange={(e) => setOption(gi, oi, { available: e.target.checked })}
+                    <NumField
+                      label="Escolhas máx."
+                      integer
+                      digits={0}
+                      value={g.maxSelect}
+                      onChange={(v) => setGroup(gi, { maxSelect: v ?? 1 })}
                     />
-                    Disponível
-                  </label>
-                  <span className="prow__order">
-                    {oi > 0 && (
-                      <Seta
-                        dir={-1}
-                        label={`Subir ${o.name}`}
-                        onClick={() => setGroup(gi, { options: moveItem(g.options, oi, -1) })}
+                  </div>
+                  {/* Interruptores um embaixo do outro, depois dos campos (RF90). */}
+                  <div className="grupo__chaves">
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        className="interruptor"
+                        checked={g.controlsImage}
+                        onChange={(e) => setGroup(gi, { controlsImage: e.target.checked })}
                       />
+                      Troca a foto do produto
+                    </label>
+                    {kg ? (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          className="interruptor"
+                          checked={g.hasWeight}
+                          onChange={(e) => setGroup(gi, { hasWeight: e.target.checked })}
+                        />
+                        Opções com faixa de peso
+                      </label>
+                    ) : (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          className="interruptor"
+                          checked={g.hasPdv}
+                          onChange={(e) => setGroup(gi, { hasPdv: e.target.checked })}
+                        />
+                        Cada opção tem código PDV
+                      </label>
                     )}
-                    {oi < g.options.length - 1 && (
-                      <Seta
-                        dir={1}
-                        label={`Descer ${o.name}`}
-                        onClick={() => setGroup(gi, { options: moveItem(g.options, oi, 1) })}
-                      />
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    className="link link--danger"
-                    onClick={() => setGroup(gi, { options: g.options.filter((_, i) => i !== oi) })}
-                  >
-                    Remover
-                  </button>
-                  <textarea
-                    className="opcao__desc"
-                    aria-label={`Descrição da opção ${o.name}`}
-                    placeholder="Descrição (opcional): aparece no site quando o cliente escolhe esta opção. Ex: Aproximadamente 50 gramas"
-                    maxLength={300}
-                    rows={2}
-                    value={o.description ?? ''}
-                    onChange={(e) => setOption(gi, oi, { description: e.target.value || null })}
-                  />
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              className="link"
-              onClick={() => setGroup(gi, { options: [...g.options, emptyOption()] })}
-            >
-              + Adicionar opção
-            </button>
-          </div>
-        ))}
+                  </div>
+                </div>
+              )}
+
+              {/* A linha da opção é uma grade: foto, nome, campos do grupo e ações, alinhados entre
+                  as opções; os rótulos dos campos ficam uma vez só, no cabeçalho (RF90). */}
+              {camposDaOpcao(g, kg).length > 0 && g.options.length > 0 && (
+                <div className="opcoes__cabeca" aria-hidden="true" style={colunasDaOpcao(g, kg)}>
+                  {g.controlsImage && <span />}
+                  <span />
+                  {camposDaOpcao(g, kg).map((c) => (
+                    <span key={c}>{c}</span>
+                  ))}
+                  <span />
+                </div>
+              )}
+              <ul className="opcoes" style={colunasDaOpcao(g, kg)}>
+                {g.options.map((o, oi) => {
+                  const chaveOpcao = o.id ? `o${o.id}` : `${chave}-${oi}`;
+                  const comDescricao = o.description !== null || descricoesAbertas.has(chaveOpcao);
+                  return (
+                    <li key={o.id ?? `nova-${oi}`} className="opcao">
+                      <div className="opcao__linha">
+                        {g.controlsImage && (
+                          <FotoMiniatura
+                            value={o.imageUrl}
+                            nome={o.name}
+                            onChange={(url) => setOption(gi, oi, { imageUrl: url })}
+                            onError={erro}
+                            onBusy={marcarEnvio}
+                          />
+                        )}
+                        <input
+                          className="opcao__name"
+                          aria-label="Nome da opção"
+                          placeholder="Ex: Pequena"
+                          maxLength={50}
+                          value={o.name}
+                          onChange={(e) => setOption(gi, oi, { name: e.target.value })}
+                        />
+                        {g.priceMode && (
+                          <NumField
+                            compacto
+                            label={g.priceMode === 'add' ? 'Soma' : kg ? 'Preço/kg' : 'Preço'}
+                            suffix="R$"
+                            value={o.price}
+                            onChange={(v) => setOption(gi, oi, { price: v })}
+                          />
+                        )}
+                        {g.hasWeight && kg && (
+                          <>
+                            <NumField
+                              compacto
+                              label="Peso mín."
+                              suffix="kg"
+                              digits={3}
+                              value={o.weightMinKg}
+                              onChange={(v) => setOption(gi, oi, { weightMinKg: v })}
+                            />
+                            <NumField
+                              compacto
+                              label="Peso máx."
+                              suffix="kg"
+                              digits={3}
+                              value={o.weightMaxKg}
+                              onChange={(v) => setOption(gi, oi, { weightMaxKg: v })}
+                            />
+                          </>
+                        )}
+                        {g.hasPdv && !kg && (
+                          <label className="nfield">
+                            <span className="sr-only">PDV</span>
+                            <input
+                              maxLength={20}
+                              placeholder="PDV"
+                              value={o.pdvCode ?? ''}
+                              onChange={(e) => setOption(gi, oi, { pdvCode: e.target.value || null })}
+                            />
+                          </label>
+                        )}
+                        <span className="opcao__acoes">
+                          <input
+                            type="checkbox"
+                            role="switch"
+                            className="interruptor"
+                            aria-label={`${o.name || 'Opção'} disponível`}
+                            title="Disponível"
+                            checked={o.available}
+                            onChange={(e) => setOption(gi, oi, { available: e.target.checked })}
+                          />
+                          <button
+                            type="button"
+                            className="seta-simples"
+                            aria-label={`Descrição de ${o.name}`}
+                            aria-pressed={comDescricao}
+                            title="Descrição"
+                            onClick={() => {
+                              if (comDescricao) {
+                                // Fechar apaga a descrição: aberta e vazia não vai para o site.
+                                setOption(gi, oi, { description: null });
+                                setDescricoesAbertas((s) => {
+                                  const n = new Set(s);
+                                  n.delete(chaveOpcao);
+                                  return n;
+                                });
+                              } else setDescricoesAbertas((s) => new Set(s).add(chaveOpcao));
+                            }}
+                          >
+                            <Icone d={LINHAS} />
+                          </button>
+                          {oi > 0 ? (
+                            <SetaSimples
+                              dir="subir"
+                              label={`Subir ${o.name}`}
+                              onClick={() => setGroup(gi, { options: moveItem(g.options, oi, -1) })}
+                            />
+                          ) : (
+                            <SetaVazia />
+                          )}
+                          {oi < g.options.length - 1 ? (
+                            <SetaSimples
+                              dir="descer"
+                              label={`Descer ${o.name}`}
+                              onClick={() => setGroup(gi, { options: moveItem(g.options, oi, 1) })}
+                            />
+                          ) : (
+                            <SetaVazia />
+                          )}
+                          <Remover
+                            acao="Remover opção"
+                            rotulo={o.name}
+                            onClick={() => setGroup(gi, { options: g.options.filter((_, i) => i !== oi) })}
+                          />
+                        </span>
+                      </div>
+                      {comDescricao && (
+                        <textarea
+                          className="opcao__desc"
+                          aria-label={`Descrição da opção ${o.name}`}
+                          placeholder="Aparece no site quando o cliente escolhe esta opção. Ex: Aproximadamente 50 gramas"
+                          maxLength={300}
+                          rows={2}
+                          value={o.description ?? ''}
+                          onChange={(e) => {
+                            // Vazia vira null, como antes; o campo continua aberto enquanto o operador escreve.
+                            if (!e.target.value) setDescricoesAbertas((s) => new Set(s).add(chaveOpcao));
+                            setOption(gi, oi, { description: e.target.value || null });
+                          }}
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="grupo__fim">
+                <Adicionar
+                  rotulo={`Adicionar opção em ${g.name || 'grupo'}`}
+                  titulo="Adicionar opção"
+                  onClick={() => setGroup(gi, { options: [...g.options, emptyOption()] })}
+                />
+                {/* Excluir o grupo inteiro é mais raro e apaga mais do que remover uma opção: botão
+                    com texto no fim do grupo, como o "Excluir produto" no fim do editor (RF90). */}
+                <button
+                  type="button"
+                  className="grupo__excluir"
+                  aria-label={`Excluir grupo ${g.name}`.trim()}
+                  onClick={() => {
+                    if (!g.options.length || window.confirm(`Excluir o grupo ${g.name || ''} e suas opções?`))
+                      set({ groups: form.groups.filter((_, i) => i !== gi) });
+                  }}
+                >
+                  <Icone d={LIXEIRA} />
+                  Excluir grupo
+                </button>
+              </div>
+            </div>
+          );
+        })}
         <button
           type="button"
           className="switch__btn agenda__open"
@@ -753,17 +872,8 @@ export function ProdutoEditor({
         </button>
       </Bloco>
 
-      {/* Excluir fica no fim do produto, longe da lista (RF89). */}
-      {produtoId !== null && (
-        <div className="editor__excluir">
-          <button type="button" className="perigo-linha" onClick={excluir}>
-            Excluir produto
-          </button>
-        </div>
-      )}
-
-      {/* Barra fixa: problemas e salvar */}
-      <div className="editor__bar">
+      {/* Ações no fim da tela, sem barra fixa (RF90): avisos, salvar, cancelar e excluir. */}
+      <div className="editor__acoes-fim">
         {(problems.errors.length > 0 || serverErrors.length > 0) && (
           <ul className="editor__errors" role="alert">
             {[...serverErrors, ...problems.errors].map((e) => (
@@ -778,20 +888,23 @@ export function ProdutoEditor({
             ))}
           </ul>
         )}
-        <div className="editor__actions">
-          <button type="button" className="link" onClick={sair}>
-            Cancelar
+        {/* Salvar antes de a foto chegar gravaria o produto sem ela. */}
+        <button
+          type="button"
+          className="add editor__salvar"
+          disabled={salvando || enviandoFotos > 0 || problems.errors.length > 0}
+          onClick={salvar}
+        >
+          {enviandoFotos > 0 ? 'Enviando foto…' : salvando ? 'Salvando…' : produtoId === null ? 'Criar produto' : 'Salvar'}
+        </button>
+        <button type="button" className="linha-acao" onClick={sair}>
+          Cancelar
+        </button>
+        {produtoId !== null && (
+          <button type="button" className="linha-acao linha-acao--perigo" onClick={excluir}>
+            Excluir produto
           </button>
-          {/* Salvar antes de a foto chegar gravaria o produto sem ela. */}
-          <button
-            type="button"
-            className="add"
-            disabled={salvando || enviandoFotos > 0 || problems.errors.length > 0}
-            onClick={salvar}
-          >
-            {enviandoFotos > 0 ? 'Enviando foto…' : salvando ? 'Salvando…' : produtoId === null ? 'Criar produto' : 'Salvar'}
-          </button>
-        </div>
+        )}
       </div>
     </section>
   );
