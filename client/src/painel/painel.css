@@ -2157,3 +2157,77 @@
   cursor: wait;
   opacity: 0.7;
 }
+
+/* ---------- Prévia do produto no editor (RF91) ---------- */
+.editor__head .editor__ver-previa {
+  margin-left: auto;
+}
+.editor__head:has(.editor__ver-previa) > h2 {
+  margin-right: auto;
+}
+.editor__previa-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem 0.25rem;
+  font-size: 0.85rem;
+  color: var(--p-texto-2);
+}
+/* O quadro cresce com o card (PreviaProduto.tsx); sem borda, para parecer o próprio site. */
+.previa__quadro {
+  display: block;
+  width: 100%;
+  min-height: 20rem;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: var(--p-sombra-1);
+}
+/* Computador largo: editor e prévia lado a lado; a prévia acompanha a rolagem. */
+@media (min-width: 1200px) {
+  .editor {
+    max-width: 84rem;
+  }
+  .editor__corpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    gap: 1.25rem;
+    align-items: start;
+  }
+  .editor__previa {
+    position: sticky;
+    top: 4.5rem;
+    max-height: calc(100vh - 5.5rem);
+    overflow-y: auto;
+  }
+  .editor__ver-previa,
+  .editor__fechar-previa {
+    display: none;
+  }
+}
+/* Telas menores: a prévia abre pelo botão e ocupa o lugar do editor até "Fechar prévia". */
+@media (max-width: 1199px) {
+  .editor__previa,
+  .editor--previa .editor__form,
+  .editor--previa .editor__ver-previa {
+    display: none;
+  }
+  .editor--previa .editor__previa {
+    display: block;
+  }
+}
+.editor__head {
+  flex-wrap: wrap;
+}
+.editor__head .switch__btn {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .editor__head > h2 {
+    flex-basis: 100%;
+    margin-bottom: 0;
+  }
+  .editor__head .editor__ver-previa {
+    margin-left: 0;
+  }
+}
