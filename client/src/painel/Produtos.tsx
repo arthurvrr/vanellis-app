@@ -2,6 +2,7 @@ import { formatDates, sectionNameProblem, shortDate, specialMenuProblem, type Un
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type CategoriaPainel, type ProdutoLista } from './api';
 import { FotoUpload } from './FotoUpload';
+import { Icone } from './ListaAgrupada';
 import { ProdutoEditor } from './ProdutoEditor';
 
 // Tela Produtos do painel, parte 1 (etapa 3): lista de produtos (RF15, RF53, RF54, RN41) e
@@ -51,14 +52,12 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
   const [produtos, setProdutos] = useState<ProdutoLista[] | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [filtroCat, setFiltroCat] = useState<Filtro>('todas');
-  const [soSemPdv, setSoSemPdv] = useState(window.location.hash === '#produtos-sem-pdv');
   const [editor, setEditor] = useState(editorDoEndereco);
 
   useEffect(() => {
     const onHash = () => {
       setEditor(editorDoEndereco());
       setAba(abaDoEndereco());
-      if (window.location.hash === '#produtos-sem-pdv') setSoSemPdv(true);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -141,11 +140,8 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
           produtos={produtos}
           filtroCat={filtroCat}
           setFiltroCat={setFiltroCat}
-          soSemPdv={soSemPdv}
-          setSoSemPdv={setSoSemPdv}
           act={act}
           setProdutos={setProdutos}
-          setCategorias={setCategorias}
         />
       ) : (
         <ListaCategorias
@@ -170,23 +166,18 @@ function ListaProdutos({
   produtos,
   filtroCat,
   setFiltroCat,
-  soSemPdv,
-  setSoSemPdv,
   act,
   setProdutos,
-  setCategorias,
 }: {
   categorias: CategoriaPainel[];
   produtos: ProdutoLista[];
   filtroCat: Filtro;
   setFiltroCat: (v: Filtro) => void;
-  soSemPdv: boolean;
-  setSoSemPdv: (v: boolean) => void;
   act: <T>(fn: () => Promise<T>, apply: (v: T) => void, ok?: string) => Promise<boolean>;
   setProdutos: (p: ProdutoLista[]) => void;
-  setCategorias: (c: CategoriaPainel[]) => void;
 }) {
-  const semPdv = produtos.filter((p) => p.missingPdv).length;
+  // Modo Ordenar (RF89): as setas só aparecem nele, no lugar dos interruptores.
+  const [ordenar, setOrdenar] = useState(false);
   // Grupos da lista: um por cardápio e, no fim, os produtos sem cardápio (RF64), para poder
   // vinculá-los de novo.
   const grupos = [
@@ -198,7 +189,7 @@ function ListaProdutos({
     <>
       <div className="toolbar">
         <div className="field">
-          <label htmlFor="f-cat">Categoria</label>
+          <label htmlFor="f-cat">Cardápio</label>
           <select
             id="f-cat"
             value={filtroCat}
@@ -206,7 +197,7 @@ function ListaProdutos({
               setFiltroCat(e.target.value === 'todas' || e.target.value === 'sem' ? e.target.value : Number(e.target.value))
             }
           >
-            <option value="todas">Todas</option>
+            <option value="todas">Todos</option>
             <option value="sem">Sem cardápio</option>
             {categorias.map((c) => (
               <option key={c.id} value={c.id}>
@@ -215,13 +206,14 @@ function ListaProdutos({
             ))}
           </select>
         </div>
-        <a className="add toolbar__new" href="#produto/novo">
-          + Novo produto
-        </a>
-        <label className="check">
-          <input type="checkbox" role="switch" className="interruptor" checked={soSemPdv} onChange={(e) => setSoSemPdv(e.target.checked)} />
-          Só os sem código PDV ({semPdv})
-        </label>
+        <span className="toolbar__acoes">
+          <button type="button" className="switch__btn" aria-pressed={ordenar} onClick={() => setOrdenar(!ordenar)}>
+            {ordenar ? 'Concluir' : 'Ordenar'}
+          </button>
+          <a className="add toolbar__new" href="#produto/novo">
+            + Novo produto
+          </a>
+        </span>
       </div>
 
       {grupos.map((c) => {
@@ -232,8 +224,7 @@ function ListaProdutos({
             : produtos
                 .filter((p) => p.categoryIds.includes(c.id!))
                 .sort((a, b) => (a.posicoes[c.id!] ?? 0) - (b.posicoes[c.id!] ?? 0));
-        const lista = todos.filter((p) => !soSemPdv || p.missingPdv);
-        if (!lista.length) return null;
+        if (!todos.length) return null;
         // Com seções, o cardápio aparece agrupado como no site: cada seção, e os sem seção no fim (RF74).
         const secoes = c.id === null ? [] : (categorias.find((x) => x.id === c.id)?.sections ?? []);
         const secaoDe = (p: ProdutoLista) => (c.id === null ? undefined : p.secoes[c.id]);
@@ -245,134 +236,144 @@ function ListaProdutos({
             ]
           : [{ key: 'todos', nome: null, id: undefined }];
         return (
-          <section key={c.id ?? 'sem'} className="card-form plist">
-            <h3>{c.name}</h3>
-            {semSecao > 0 && (
-              <p className="plist__aviso">
+          <section key={c.id ?? 'sem'} className="plist">
+            <div className="plist__cabeca">
+              <h3>{c.name}</h3>
+              <span className="plist__conta">
+                {todos.length} {todos.length === 1 ? 'produto' : 'produtos'}
+              </span>
+              {semSecao > 0 && (
                 <span className="tag tag--warn">
                   {semSecao} {semSecao === 1 ? 'produto' : 'produtos'} sem seção
                 </span>
-              </p>
-            )}
+              )}
+            </div>
             {c.id === null && (
               <p className="field__help">Não aparecem no site. Edite o produto para vinculá-lo a um cardápio.</p>
             )}
-            {blocos.map((b) => {
-              // A ordem e as setas valem dentro da seção (RN83).
-              const doBloco = secoes.length ? todos.filter((p) => secaoDe(p) === b.id) : todos;
-              const visiveis = doBloco.filter((p) => lista.includes(p));
-              if (!visiveis.length) return null;
-              return (
-                <div key={b.key}>
-                  {b.nome && <h4 className="plist__secao">{b.nome}</h4>}
-                  <LinhasProdutos
-                    lista={visiveis}
-                    todos={doBloco}
-                    categoryId={c.id}
-                    act={act}
-                    setProdutos={setProdutos}
-                    setCategorias={setCategorias}
-                  />
-                </div>
-              );
-            })}
+            <div className="plist__bloco">
+              {blocos.map((b) => {
+                // A ordem e as setas valem dentro da seção (RN83).
+                const doBloco = secoes.length ? todos.filter((p) => secaoDe(p) === b.id) : todos;
+                if (!doBloco.length) return null;
+                return (
+                  <div key={b.key}>
+                    {b.nome && <h4 className="plist__secao">{b.nome}</h4>}
+                    <LinhasProdutos
+                      lista={doBloco}
+                      categoryId={c.id}
+                      ordenar={ordenar}
+                      act={act}
+                      setProdutos={setProdutos}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           </section>
         );
       })}
-      {soSemPdv && semPdv === 0 && <p className="agenda__empty">Todos os produtos têm código PDV.</p>}
     </>
   );
 }
 
-/** As linhas de um bloco da lista: um cardápio, ou uma seção dele. */
+const LAPIS = 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z';
+
+/** Seta simples do modo Ordenar: só o traço, sem botão desenhado em volta (RF89). */
+function SetaSimples({ dir, label, onClick }: { dir: 'subir' | 'descer'; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="seta-simples" aria-label={label} title={label} onClick={onClick}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+        <path
+          d={dir === 'subir' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+}
+
+/** As linhas de um bloco da lista: um cardápio, ou uma seção dele (RF89). */
 function LinhasProdutos({
   lista,
-  todos,
   categoryId,
+  ordenar,
   act,
   setProdutos,
-  setCategorias,
 }: {
   lista: ProdutoLista[];
-  /** Todos os produtos do bloco, mesmo os escondidos pelo filtro: as setas usam essa ordem. */
-  todos: ProdutoLista[];
   categoryId: number | null;
+  ordenar: boolean;
   act: <T>(fn: () => Promise<T>, apply: (v: T) => void, ok?: string) => Promise<boolean>;
   setProdutos: (p: ProdutoLista[]) => void;
-  setCategorias: (c: CategoriaPainel[]) => void;
 }) {
-  const c = { id: categoryId };
   return (
     <ul>
-      {lista.map((p) => {
-        const pos = todos.indexOf(p);
-        return (
-          <li key={p.id} className={p.available ? 'prow' : 'prow prow--off'}>
-            <Thumb src={p.imageUrl} />
-            <div className="prow__info">
-              <strong>{p.name}</strong>
+      {lista.map((p, pos) => (
+        <li key={p.id} className={p.available ? 'prow' : 'prow prow--off'}>
+          <Thumb src={p.imageUrl} />
+          <div className="prow__info">
+            <strong>{p.name}</strong>
+            <span className="prow__tags">
               {p.missingPdv ? (
                 <span className="tag tag--warn">Sem código PDV</span>
               ) : (
                 <span className="tag">{p.pdvCode ? `PDV ${p.pdvCode}` : 'Códigos nas opções'}</span>
               )}
               {p.priceHidden && <span className="tag">Preço oculto</span>}
-            </div>
-            <a className="link" href={`#produto/${p.id}`}>
-              Editar
-            </a>
-            <button
-              type="button"
-              className={p.available ? 'toggle toggle--on' : 'toggle'}
-              aria-pressed={p.available}
-              onClick={() =>
-                act(
-                  () => api.disponivel(p.id, !p.available),
-                  setProdutos,
-                  `${p.name}: ${p.available ? 'indisponível' : 'disponível'} no cardápio.`,
-                )
-              }
-            >
-              {p.available ? 'Disponível' : 'Indisponível'}
-            </button>
-            <span className="prow__order">
-              {c.id !== null && pos > 0 && (
-                <Seta
-                  dir="subir"
-                  label={`Subir ${p.name}`}
-                  onClick={() => act(() => api.moveProduto(p.id, 'subir', c.id!), setProdutos)}
-                />
-              )}
-              {c.id !== null && pos < todos.length - 1 && (
-                <Seta
-                  dir="descer"
-                  label={`Descer ${p.name}`}
-                  onClick={() => act(() => api.moveProduto(p.id, 'descer', c.id!), setProdutos)}
-                />
-              )}
+              {!p.available && <span className="tag">Indisponível</span>}
             </span>
-            <button
-              type="button"
-              className="link link--danger"
-              onClick={() => {
-                if (window.confirm(`Excluir ${p.name}? Isso não pode ser desfeito.`)) {
-                  void act(
-                    () => api.excluiProduto(p.id),
-                    (ps) => {
-                      setProdutos(ps);
-                      // A contagem de cada cardápio muda junto (RF64).
-                      void api.categorias().then(setCategorias).catch(() => undefined);
-                    },
-                    `${p.name} excluído.`,
-                  );
+          </div>
+          {ordenar ? (
+            categoryId !== null && (
+              <span className="prow__order">
+                {pos > 0 ? (
+                  <SetaSimples
+                    dir="subir"
+                    label={`Subir ${p.name}`}
+                    onClick={() => act(() => api.moveProduto(p.id, 'subir', categoryId), setProdutos)}
+                  />
+                ) : (
+                  <span className="seta-simples" aria-hidden="true" />
+                )}
+                {pos < lista.length - 1 ? (
+                  <SetaSimples
+                    dir="descer"
+                    label={`Descer ${p.name}`}
+                    onClick={() => act(() => api.moveProduto(p.id, 'descer', categoryId), setProdutos)}
+                  />
+                ) : (
+                  <span className="seta-simples" aria-hidden="true" />
+                )}
+              </span>
+            )
+          ) : (
+            <>
+              <input
+                type="checkbox"
+                role="switch"
+                className="interruptor"
+                aria-label={`${p.name} disponível`}
+                checked={p.available}
+                onChange={() =>
+                  act(
+                    () => api.disponivel(p.id, !p.available),
+                    setProdutos,
+                    `${p.name}: ${p.available ? 'indisponível' : 'disponível'} no cardápio.`,
+                  )
                 }
-              }}
-            >
-              Excluir
-            </button>
-          </li>
-        );
-      })}
+              />
+              <a className="prow__editar" href={`#produto/${p.id}`} aria-label={`Editar ${p.name}`} title="Editar">
+                <Icone d={LAPIS} />
+              </a>
+            </>
+          )}
+        </li>
+      ))}
     </ul>
   );
 }
