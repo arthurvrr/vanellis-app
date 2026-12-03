@@ -2331,3 +2331,112 @@ button.prow__editar {
   background: none;
   cursor: pointer;
 }
+
+/* Ícone de ajuda (RF93): "?" discreto; a explicação abre ao passar o mouse ou tocar. */
+.check-ajuda {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.ajuda {
+  position: relative;
+  display: inline-flex;
+}
+.ajuda__botao {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-texto-2);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: help;
+}
+.ajuda__botao::before {
+  content: '';
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ajuda__botao:hover,
+.ajuda__botao[aria-expanded='true'] {
+  color: var(--p-texto);
+}
+.ajuda__texto {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  top: calc(100% - 0.25rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(18rem, 80vw);
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: var(--p-texto);
+  color: var(--p-superficie);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  box-shadow: var(--p-sombra-1);
+}
+.ajuda:hover .ajuda__texto,
+.ajuda__texto--aberta {
+  display: block;
+}
+/* Desistir de uma edição em linha: círculo cinza com x, par do Confirmar (verde). */
+.desistir {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--p-texto-2);
+  cursor: pointer;
+}
+.desistir:hover {
+  background: var(--p-superficie-2);
+}
+/* Renomear seção: campo mais curto e os ícones à direita, afastados dele. */
+.secao__form input {
+  flex: 0 1 22rem;
+}
+.secao__confirmar {
+  display: inline-flex;
+  margin-left: auto;
+  padding-left: 1rem;
+}
+.secao__form {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .secao__confirmar {
+    padding-left: 0.5rem;
+  }
+}
+/* Em tela estreita, o balão ocupa a largura da linha, logo abaixo dela, sem passar das bordas. */
+@media (max-width: 560px) {
+  .check-ajuda {
+    position: relative;
+  }
+  .ajuda {
+    position: static;
+  }
+  .ajuda__texto {
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}

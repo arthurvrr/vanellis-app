@@ -56,6 +56,32 @@ test('C202: criar, editar com seções e excluir, cada coisa na tela da categori
       await conteudo(page).getByRole('button', { name: 'Incluir seção' }).click();
       await expect(conteudo(page).getByRole('list', { name: `Seções de ${NOME}` })).toContainText(s);
     }
+    // A explicação do cardápio especial fica no ícone de ajuda, e não solta na tela.
+    const explicacao = conteudo(page).getByText('Aparece só num período e tem datas de retirada próprias', { exact: false });
+    await expect(explicacao).toBeHidden();
+    await conteudo(page).getByRole('button', { name: 'Sobre: Cardápio especial' }).hover();
+    await expect(explicacao).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(explicacao).toBeHidden();
+    // No toque (sem mouse), o mesmo ícone abre e fecha.
+    await conteudo(page).getByRole('button', { name: 'Sobre: Cardápio especial' }).click();
+    await expect(explicacao).toBeVisible();
+    await conteudo(page).getByRole('button', { name: 'Sobre: Cardápio especial' }).click();
+    await page.mouse.move(0, 0);
+    await expect(explicacao).toBeHidden();
+
+    // Renomear: o campo mais curto, e Salvar e Cancelar como ícones à direita, afastados dele.
+    await conteudo(page).getByRole('button', { name: 'Renomear seção Fritos' }).click();
+    const campo = (await conteudo(page).getByLabel('Novo nome de Fritos').boundingBox())!;
+    const salvarNome = (await conteudo(page).getByRole('button', { name: 'Salvar nome' }).boundingBox())!;
+    const cancelarNome = (await conteudo(page).getByRole('button', { name: 'Cancelar o novo nome' }).boundingBox())!;
+    const linhaSecao = (await conteudo(page).locator('.secao').first().boundingBox())!;
+    expect(salvarNome.x - (campo.x + campo.width)).toBeGreaterThanOrEqual(16);
+    expect(linhaSecao.x + linhaSecao.width - (cancelarNome.x + cancelarNome.width)).toBeLessThanOrEqual(16);
+    expect(Math.abs(salvarNome.height - cancelarNome.height)).toBeLessThanOrEqual(1);
+    expect(salvarNome.width).toBeLessThanOrEqual(48);
+    await conteudo(page).getByRole('button', { name: 'Cancelar o novo nome' }).click();
+
     await conteudo(page).getByRole('button', { name: 'Subir seção Assados' }).click();
     await expect(conteudo(page).getByRole('list', { name: `Seções de ${NOME}` }).locator('.secao__nome')).toHaveText([
       'Assados',
@@ -88,5 +114,28 @@ test('C202: criar, editar com seções e excluir, cada coisa na tela da categori
   } finally {
     const sobrou = (await categorias(page)).find((c) => c.name === NOME);
     if (sobrou) await page.request.delete(`${BASE}/categorias/${sobrou.id}`, { data: {} });
+  }
+});
+
+test('C202: no celular, a ajuda e o renomear cabem na tela', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await entrarNoPainel(page);
+  const tortas = (await categorias(page)).find((c) => c.name === 'Tortas')!;
+  await page.request.post(`${BASE}/categorias/${tortas.id}/secoes`, { data: { name: 'Seção C202' } });
+  try {
+    await page.goto(`/painel/#categorias/${tortas.id}`);
+    await conteudo(page).getByRole('button', { name: 'Sobre: Cardápio especial' }).click();
+    const balao = (await conteudo(page).getByRole('tooltip').boundingBox())!;
+    expect(balao.x).toBeGreaterThanOrEqual(0);
+    expect(balao.x + balao.width).toBeLessThanOrEqual(390);
+
+    await conteudo(page).getByRole('button', { name: 'Renomear seção Seção C202' }).click();
+    const cancelar = (await conteudo(page).getByRole('button', { name: 'Cancelar o novo nome' }).boundingBox())!;
+    expect(cancelar.x + cancelar.width).toBeLessThanOrEqual(390);
+  } finally {
+    const secao = (await (await page.request.get(`${BASE}/categorias`)).json())
+      .find((c: Categoria) => c.id === tortas.id)
+      .sections.find((s: { name: string }) => s.name === 'Seção C202');
+    if (secao) await page.request.delete(`${BASE}/secoes/${secao.id}`, { data: {} });
   }
 });

@@ -2,7 +2,7 @@ import { formatDates, sectionNameProblem, shortDate, specialMenuProblem, type Un
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api, type CategoriaPainel, type ProdutoLista } from './api';
 import { FotoUpload } from './FotoUpload';
-import { Adicionar, Grupo, Icone, LAPIS, Linha, Remover, SetaSimples, SetaVazia, Voltar } from './ListaAgrupada';
+import { Adicionar, Ajuda, Confirmar, Desistir, Grupo, Icone, LAPIS, Linha, Remover, SetaSimples, SetaVazia, Voltar } from './ListaAgrupada';
 import { ProdutoEditor } from './ProdutoEditor';
 import { avisarAoSair } from './saida';
 
@@ -766,17 +766,21 @@ function EditorCategoria({
             erro={erro}
             onBusy={setEnviandoCapa}
           />
-          <label className="check">
-            <input
-              type="checkbox"
-              role="switch"
-              className="interruptor"
-              checked={form.especial}
-              onChange={(e) => setForm({ ...form, especial: e.target.checked })}
-            />
-            Cardápio especial
-          </label>
-          <p className="field__help">Ex: Ceia de Natal. Aparece só num período e tem datas de retirada próprias.</p>
+          <div className="check-ajuda">
+            <label className="check">
+              <input
+                type="checkbox"
+                role="switch"
+                className="interruptor"
+                checked={form.especial}
+                onChange={(e) => setForm({ ...form, especial: e.target.checked })}
+              />
+              Cardápio especial
+            </label>
+            <Ajuda sobre="Cardápio especial">
+              Ex: Ceia de Natal. Aparece só num período e tem datas de retirada próprias.
+            </Ajuda>
+          </div>
           {form.especial && <CamposEspecial value={form.special} onChange={(special) => setForm({ ...form, special })} />}
           {problemaEspecial && (
             <p className="field__error" role="alert">
@@ -897,12 +901,10 @@ function SecoesDoCardapio({
                     onChange={(e) => setRenomeando({ id: s.id, nome: e.target.value })}
                     onKeyDown={aoTeclar(() => void renomear())}
                   />
-                  <button type="button" className="switch__btn" onClick={() => void renomear()}>
-                    Salvar nome
-                  </button>
-                  <button type="button" className="link" onClick={() => setRenomeando(null)}>
-                    Cancelar
-                  </button>
+                  <span className="secao__confirmar">
+                    <Confirmar rotulo="Salvar nome" onClick={() => void renomear()} />
+                    <Desistir rotulo="Cancelar o novo nome" onClick={() => setRenomeando(null)} />
+                  </span>
                 </span>
               ) : (
                 <>

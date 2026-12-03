@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 // Lista agrupada do painel, no estilo dos Ajustes do iPhone (referência de componentes do painel;
 // RF87): grupos com título e linhas que levam à tela de cada seção, e o botão de voltar dessas
@@ -96,6 +96,56 @@ export function Adicionar({ rotulo, titulo = 'Adicionar', onClick }: { rotulo: s
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <circle cx="12" cy="12" r="10" fill="currentColor" />
         <path d="M12 7.5v9M7.5 12h9" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    </button>
+  );
+}
+
+/**
+ * Ícone de ajuda "?" (RF93): a explicação aparece ao passar o mouse e, no toque ou no teclado, ao
+ * tocar no ícone. Deixa a tela mais leve que um texto de ajuda sempre visível.
+ */
+export function Ajuda({ sobre, children }: { sobre: string; children: ReactNode }) {
+  const [aberta, setAberta] = useState(false);
+  const id = useId();
+  return (
+    <span className="ajuda" onMouseLeave={() => setAberta(false)}>
+      <button
+        type="button"
+        className="ajuda__botao"
+        aria-label={`Sobre: ${sobre}`}
+        aria-expanded={aberta}
+        aria-describedby={id}
+        onClick={() => setAberta(!aberta)}
+        onBlur={() => setAberta(false)}
+      >
+        ?
+      </button>
+      <span role="tooltip" id={id} className={aberta ? 'ajuda__texto ajuda__texto--aberta' : 'ajuda__texto'}>
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/** Confirmar e desistir de uma edição em linha (RF93): ícones à direita, par do Adicionar. */
+export function Confirmar({ rotulo, onClick }: { rotulo: string; onClick: () => void }) {
+  return (
+    <button type="button" className="adicionar" onClick={onClick} aria-label={rotulo} title={rotulo}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" fill="currentColor" />
+        <path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
+
+export function Desistir({ rotulo, onClick }: { rotulo: string; onClick: () => void }) {
+  return (
+    <button type="button" className="desistir" onClick={onClick} aria-label={rotulo} title="Cancelar">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" fill="currentColor" />
+        <path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="var(--p-superficie)" strokeWidth="2.2" strokeLinecap="round" />
       </svg>
     </button>
   );
