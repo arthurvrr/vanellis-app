@@ -125,7 +125,8 @@ export const api = {
   precos: () => call<PrecoCategoriaDTO[]>('GET', '/painel/precos'),
   salvaPrecos: (patch: PrecosPatch) => call<PrecoCategoriaDTO[]>('PUT', '/painel/precos', patch),
   duplicaProduto: (id: number) => call<{ id: number }>('POST', `/painel/catalogo/produtos/${id}/duplicar`, {}),
-  senhaOperador: (senha: string) => call<{ usuario: string }>('PUT', '/auth/operador/senha', { senha }),
+  senhaOperador: (senha: string, senhaAtual: string) =>
+    call<{ usuario: string }>('PUT', '/auth/operador/senha', { senha, senhaAtual }),
 };
 
 /** Envia uma foto (JPG, PNG ou WebP); o servidor reduz, converte e devolve a URL (RN56). */

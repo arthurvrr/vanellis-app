@@ -101,7 +101,7 @@ describe('Login', () => {
     await login(admin, 'arthur', 'senha-admin');
 
     try {
-      const res = await admin('PUT', '/api/auth/operador/senha', { senha: 'nova-senha-123' });
+      const res = await admin('PUT', '/api/auth/operador/senha', { senha: 'nova-senha-123', senhaAtual: 'senha-admin' });
       expect(res.status).toBe(200);
       expect((await operador('GET', '/api/painel/status')).status).toBe(401);
       expect((await login(app.browser(), 'padaria', 'senha-operador')).status).toBe(401);
@@ -120,7 +120,7 @@ describe('Login', () => {
   it('recusa senha nova curta', async () => {
     const admin = app.browser();
     await login(admin, 'arthur', 'senha-admin');
-    const res = await admin('PUT', '/api/auth/operador/senha', { senha: '123' });
+    const res = await admin('PUT', '/api/auth/operador/senha', { senha: '123', senhaAtual: 'senha-admin' });
     expect(res.status).toBe(400);
     expect(res.body.error).toContain('8 caracteres');
   });
@@ -128,7 +128,42 @@ describe('Login', () => {
   it('C7: o servidor recusa ao operador as ações do superusuário', async () => {
     const b = app.browser();
     await login(b, 'padaria', 'senha-operador');
-    expect((await b('PUT', '/api/auth/operador/senha', { senha: 'outra-senha-1' })).status).toBe(403);
+    expect((await b('PUT', '/api/auth/operador/senha', { senha: 'outra-senha-1', senhaAtual: 'senha-operador' })).status).toBe(
+      403,
+    );
+  });
+
+  describe('C197: trocar a senha do operador pede a senha do superusuário (RN92)', () => {
+    it('sem a senha atual ou com ela errada, nada muda e ninguém sai', async () => {
+      const operador = app.browser();
+      await login(operador, 'padaria', 'senha-operador');
+      const admin = app.browser();
+      await login(admin, 'arthur', 'senha-admin');
+
+      for (const corpo of [{ senha: 'nova-senha-123' }, { senha: 'nova-senha-123', senhaAtual: 'senha-errada' }]) {
+        const res = await admin('PUT', '/api/auth/operador/senha', corpo);
+        // 403, e não 401: o painel trata 401 como sessão encerrada e mandaria para o login.
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe('Senha atual incorreta');
+      }
+      expect((await operador('GET', '/api/painel/status')).status).toBe(200);
+      expect((await admin('GET', '/api/painel/status')).status).toBe(200);
+      expect((await login(app.browser(), 'padaria', 'senha-operador')).status).toBe(200);
+    });
+
+    it('5 erros bloqueiam a troca por 15 minutos, junto com o limite do login', async () => {
+      const admin = app.browser();
+      await login(admin, 'arthur', 'senha-admin');
+      for (let i = 0; i < 5; i++) {
+        expect((await admin('PUT', '/api/auth/operador/senha', { senha: 'nova-senha-123', senhaAtual: 'x' })).status).toBe(403);
+      }
+      // Bloqueada, nem a senha certa passa, e o login do superusuário daquele IP também espera.
+      const res = await admin('PUT', '/api/auth/operador/senha', { senha: 'nova-senha-123', senhaAtual: 'senha-admin' });
+      expect(res.status).toBe(429);
+      expect(res.body.error).toMatch(/Tente de novo em 15 min/);
+      expect((await login(app.browser(), 'arthur', 'senha-admin')).status).toBe(429);
+      expect((await login(app.browser(), 'padaria', 'senha-operador')).status).toBe(200);
+    });
   });
 
   it('recusa mudanças que não vêm como JSON (proteção contra CSRF)', async () => {

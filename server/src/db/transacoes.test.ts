@@ -90,7 +90,7 @@ describe('Troca de senha do operador', () => {
 
   it('falha ao encerrar as sessões: a senha antiga continua valendo, nada pela metade', async () => {
     await falha(userSession, 'delete');
-    const res = await admin('PUT', '/api/auth/operador/senha', { senha: 'senha-nova-123' });
+    const res = await admin('PUT', '/api/auth/operador/senha', { senha: 'senha-nova-123', senhaAtual: 'senha-admin' });
     expect(res.status).toBe(500);
     // Sem transação, a senha já teria mudado e as sessões antigas seguiriam abertas.
     expect((await app.browser()('POST', '/api/auth/login', { usuario: 'padaria', senha: 'senha-operador' })).status).toBe(200);
