@@ -19,6 +19,26 @@ test('C204: o Início mostra a loja primeiro e as pendências em linhas', async 
   await expect(conteudo(page).getByText('o cliente vê o cardápio mas não consegue enviar', { exact: false })).toBeHidden();
   await expect(loja.getByRole('button', { name: 'Sobre: Pausar pedidos' })).toBeVisible();
   await expect(loja.getByRole('button', { name: 'Sobre: Ocultar preços' })).toBeVisible();
+  // O balão do "?" aparece inteiro, sem ser cortado pela borda do bloco (nas duas linhas).
+  for (const nome of ['Pausar pedidos', 'Ocultar preços']) {
+    await loja.getByRole('button', { name: `Sobre: ${nome}` }).hover();
+    const balao = loja.getByRole('tooltip');
+    await expect(balao).toBeVisible();
+    // Nenhum ancestral que recorta o conteúdo (overflow diferente de visible) corta o balão.
+    const inteiro = await balao.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const o = getComputedStyle(p);
+        if (o.overflow === 'visible' && o.overflowY === 'visible') continue;
+        const a = p.getBoundingClientRect();
+        if (r.top < a.top - 1 || r.bottom > a.bottom + 1 || r.left < a.left - 1 || r.right > a.right + 1) return false;
+      }
+      return true;
+    });
+    expect(inteiro).toBe(true);
+    await page.mouse.move(0, 0);
+  }
+
   await loja.getByRole('switch', { name: 'Pausar pedidos' }).check();
   await expect(loja).toContainText('Pedidos pausados no site');
 
