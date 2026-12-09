@@ -50,7 +50,7 @@ describe('REMINDERS', () => {
     expect(REMINDERS.map(({ kind, defaultDays, href }) => ({ kind, defaultDays, href }))).toEqual([
       { kind: 'cardapio', defaultDays: 7, href: '#produtos/lista' },
       { kind: 'horario', defaultDays: 15, href: '#agenda/horario' },
-      { kind: 'precos', defaultDays: 30, href: '#precos' },
+      { kind: 'precos', defaultDays: 30, href: '#produtos/lista' },
     ]);
   });
 });

@@ -79,6 +79,7 @@ function specialColumns(sp: z.infer<typeof especialBody>) {
 const direcaoBody = z.object({ direcao: z.enum(['subir', 'descer']) });
 const moverBody = direcaoBody.extend({ categoryId: z.number().int().positive() });
 const disponivelBody = z.object({ available: z.boolean() });
+const precoOcultoBody = z.object({ hidden: z.boolean() });
 const secaoBody = z.object({ name: z.string().max(200) });
 
 /**
@@ -296,6 +297,19 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
     const done = await db
       .update(product)
       .set({ available: parsed.data.available })
+      .where(eq(product.id, Number(req.params.id)))
+      .returning({ id: product.id });
+    if (!done.length) return fail(res, 404, 'Produto não encontrado');
+    res.json(await listProdutos());
+  });
+
+  // Ocultar ou mostrar o preço de um produto direto da lista (RF69, RF97), sem abrir o cadastro.
+  router.put('/produtos/:id/preco-oculto', async (req, res) => {
+    const parsed = precoOcultoBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Dados inválidos');
+    const done = await db
+      .update(product)
+      .set({ priceHidden: parsed.data.hidden })
       .where(eq(product.id, Number(req.params.id)))
       .returning({ id: product.id });
     if (!done.length) return fail(res, 404, 'Produto não encontrado');

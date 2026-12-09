@@ -94,3 +94,24 @@ export async function entrarNoPainel(page: Page, tela = '') {
   // A busca fica no topo de toda tela do painel; o Sair, no celular, fica na barra lateral fechada.
   await expect(page.getByRole('combobox', { name: /Buscar/ })).toBeVisible();
 }
+
+/**
+ * Abre um produto na Lista de produtos (RF97): a linha se expande e mostra os controles e o
+ * "Editar cadastro completo". Devolve a linha.
+ */
+export async function abrirNaLista(page: Page, nome: string) {
+  const linha = page
+    .locator('.painel__main')
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: new RegExp(`^${nome}`) }) })
+    .first();
+  const botao = linha.getByRole('button', { name: new RegExp(`^${nome}`) });
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click();
+  return linha;
+}
+
+/** Abre o cadastro completo de um produto a partir da Lista de produtos (RF97). */
+export async function editarPelaLista(page: Page, nome: string) {
+  const linha = await abrirNaLista(page, nome);
+  await linha.getByRole('link', { name: `Editar ${nome}` }).click();
+}

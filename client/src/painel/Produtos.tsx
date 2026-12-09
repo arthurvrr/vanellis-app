@@ -1,8 +1,9 @@
-import { formatDates, sectionNameProblem, shortDate, specialMenuProblem, type Until } from '@vanellis/shared';
+import { casaBusca, formatBRL, formatDates, sectionNameProblem, shortDate, specialMenuProblem, type Until } from '@vanellis/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api, type CategoriaPainel, type ProdutoLista } from './api';
 import { FotoUpload } from './FotoUpload';
 import { Adicionar, Ajuda, Confirmar, Desistir, Grupo, Icone, LAPIS, Linha, Remover, SetaSimples, SetaVazia, Voltar } from './ListaAgrupada';
+import { CampoPreco, usePrecosEmLote } from './PrecosEmLote';
 import { ProdutoEditor } from './ProdutoEditor';
 import { avisarAoSair } from './saida';
 
@@ -28,7 +29,8 @@ type Msg = { ok: boolean; text: string } | null;
 function abaDoEndereco(): Aba {
   const h = window.location.hash;
   if (h === '#categorias' || h.startsWith('#categorias/')) return 'categorias';
-  if (h === '#produtos/lista' || h === '#produtos-sem-pdv') return 'produtos';
+  // '#precos' era a tela Preços, que virou parte da lista (RF97).
+  if (h === '#produtos/lista' || h === '#produtos-sem-pdv' || h === '#precos') return 'produtos';
   return 'inicio';
 }
 
@@ -70,7 +72,6 @@ function InicioProdutos({ produtos, categorias }: { produtos: ProdutoLista[]; ca
       </Grupo>
       <Grupo id="edicao" titulo="Edição">
         <Linha href="#produto/novo" icone={ICONES.novo} nome="Novo produto" />
-        <Linha href="#precos" icone={ICONES.precos} nome="Preços" />
       </Grupo>
     </section>
   );
@@ -118,6 +119,8 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
     },
     [onAuthError],
   );
+  // Os preços da loja e o reajuste em lote, agora na lista (RF31, RF97).
+  const lote = usePrecosEmLote(erro, setMsg);
 
   useEffect(() => {
     Promise.all([api.categorias(), api.produtos()])
@@ -146,6 +149,7 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
   const recarregar = () => {
     void api.produtos().then(setProdutos).catch(erro);
     void api.categorias().then(setCategorias).catch(erro);
+    lote.recarregar();
   };
 
   if (!categorias || !produtos) return <p className="status">{msg?.text ?? 'Carregando…'}</p>;
@@ -214,6 +218,7 @@ export function Produtos({ onAuthError }: { onAuthError: (e: unknown) => boolean
           setFiltroCat={setFiltroCat}
           act={act}
           setProdutos={setProdutos}
+          lote={lote}
         />
       ) : (
         <ListaCategorias categorias={categorias} act={act} setCategorias={mudouCategorias} />
@@ -231,6 +236,7 @@ function ListaProdutos({
   setFiltroCat,
   act,
   setProdutos,
+  lote,
 }: {
   categorias: CategoriaPainel[];
   produtos: ProdutoLista[];
@@ -238,7 +244,18 @@ function ListaProdutos({
   setFiltroCat: (v: Filtro) => void;
   act: <T>(fn: () => Promise<T>, apply: (v: T) => void, ok?: string) => Promise<boolean>;
   setProdutos: (p: ProdutoLista[]) => void;
+  lote: Lote;
 }) {
+  // Busca (da antiga tela Preços) e as linhas abertas; várias podem ficar abertas (RF97).
+  const [busca, setBusca] = useState('');
+  const [abertos, setAbertos] = useState<Set<number>>(() => new Set());
+  const alternar = (id: number) =>
+    setAbertos((a) => {
+      const n = new Set(a);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   // Modo Ordenar (RF89): as setas só aparecem nele, no lugar dos interruptores.
   const [ordenar, setOrdenar] = useState(false);
   // Grupos da lista: um por cardápio e, no fim, os produtos sem cardápio (RF64), para poder
@@ -269,6 +286,10 @@ function ListaProdutos({
             ))}
           </select>
         </div>
+        <div className="field precos__busca">
+          <label htmlFor="f-busca">Buscar produto</label>
+          <input id="f-busca" type="search" value={busca} placeholder="Ex: torta" onChange={(e) => setBusca(e.target.value)} />
+        </div>
         <span className="toolbar__acoes">
           <button type="button" className="switch__btn" aria-pressed={ordenar} onClick={() => setOrdenar(!ordenar)}>
             {ordenar ? 'Concluir' : 'Ordenar'}
@@ -287,7 +308,7 @@ function ListaProdutos({
             : produtos
                 .filter((p) => p.categoryIds.includes(c.id!))
                 .sort((a, b) => (a.posicoes[c.id!] ?? 0) - (b.posicoes[c.id!] ?? 0));
-        if (!todos.length) return null;
+        if (!todos.some((p) => casaBusca(p.name, busca))) return null;
         // Com seções, o cardápio aparece agrupado como no site: cada seção, e os sem seção no fim (RF74).
         const secoes = c.id === null ? [] : (categorias.find((x) => x.id === c.id)?.sections ?? []);
         const secaoDe = (p: ProdutoLista) => (c.id === null ? undefined : p.secoes[c.id]);
@@ -318,16 +339,20 @@ function ListaProdutos({
               {blocos.map((b) => {
                 // A ordem e as setas valem dentro da seção (RN83).
                 const doBloco = secoes.length ? todos.filter((p) => secaoDe(p) === b.id) : todos;
-                if (!doBloco.length) return null;
+                if (!doBloco.some((p) => casaBusca(p.name, busca))) return null;
                 return (
                   <div key={b.key}>
                     {b.nome && <h4 className="plist__secao">{b.nome}</h4>}
                     <LinhasProdutos
                       lista={doBloco}
+                      busca={busca}
                       categoryId={c.id}
                       ordenar={ordenar}
                       act={act}
                       setProdutos={setProdutos}
+                      abertos={abertos}
+                      alternar={alternar}
+                      lote={lote}
                     />
                   </div>
                 );
@@ -336,91 +361,221 @@ function ListaProdutos({
           </section>
         );
       })}
+      {busca && !produtos.some((p) => casaBusca(p.name, busca)) && (
+        <p className="status">Nenhum produto com “{busca.trim()}” no nome.</p>
+      )}
+      {lote.barra}
     </>
   );
 }
 
 
-/** As linhas de um bloco da lista: um cardápio, ou uma seção dele (RF89). */
+type Lote = ReturnType<typeof usePrecosEmLote>;
+
+const SETA_ABRIR = 'M6 9l6 6 6-6';
+
+/** "R$ 1,60/un", "R$ 98,00/kg" ou "pelas opções": o preço que a linha fechada mostra (RF97). */
+function precoDaLinha(lote: Lote, p: ProdutoLista): string | null {
+  const preco = lote.porProduto.get(p.id);
+  if (!preco) return null;
+  if (preco.price !== null) return `${formatBRL(preco.price)}/${preco.saleUnit === 'KG' ? 'kg' : 'un'}`;
+  return preco.options.length ? 'pelas opções' : null;
+}
+
+/**
+ * As linhas de um bloco da lista: um cardápio, ou uma seção dele (RF89, RF97). Fechada, a linha
+ * mostra foto, nome, selos e preço; aberta, os preços para editar, os interruptores com rótulo,
+ * o cadastro completo e o excluir. No modo Ordenar, as setas no lugar da seta de abrir.
+ */
 function LinhasProdutos({
   lista,
+  busca,
   categoryId,
   ordenar,
   act,
   setProdutos,
+  abertos,
+  alternar,
+  lote,
 }: {
   lista: ProdutoLista[];
+  busca: string;
   categoryId: number | null;
   ordenar: boolean;
   act: <T>(fn: () => Promise<T>, apply: (v: T) => void, ok?: string) => Promise<boolean>;
   setProdutos: (p: ProdutoLista[]) => void;
+  abertos: Set<number>;
+  alternar: (id: number) => void;
+  lote: Lote;
 }) {
   return (
     <ul>
-      {lista.map((p, pos) => (
-        <li key={p.id} className={p.available ? 'prow' : 'prow prow--off'}>
-          <Thumb src={p.imageUrl} />
-          <div className="prow__info">
-            <strong>{p.name}</strong>
-            <span className="prow__tags">
-              {p.missingPdv ? (
-                <span className="tag tag--warn">Sem código PDV</span>
-              ) : (
-                <span className="tag">{p.pdvCode ? `PDV ${p.pdvCode}` : 'Códigos nas opções'}</span>
-              )}
-              {p.priceHidden && <span className="tag">Preço oculto</span>}
-              {!p.available && <span className="tag">Indisponível</span>}
-            </span>
-          </div>
-          {ordenar ? (
-            categoryId !== null && (
-              <span className="prow__order">
-                {pos > 0 ? (
-                  <SetaSimples
-                    dir="subir"
-                    label={`Subir ${p.name}`}
-                    onClick={() => act(() => api.moveProduto(p.id, 'subir', categoryId), setProdutos)}
-                  />
+      {lista.map((p, pos) => {
+        if (!casaBusca(p.name, busca)) return null;
+        const aberto = abertos.has(p.id) && !ordenar;
+        const preco = lote.porProduto.get(p.id);
+        const unidade = preco?.saleUnit === 'KG' ? '/kg' : '/un';
+        const idExp = `exp-${categoryId ?? 'sem'}-${p.id}`;
+        const resumo = (
+          <>
+            <Thumb src={p.imageUrl} />
+            <span className="prow__info">
+              <strong>{p.name}</strong>
+              <span className="prow__tags">
+                {p.missingPdv ? (
+                  <span className="tag tag--warn">Sem código PDV</span>
                 ) : (
-                  <SetaVazia />
+                  <span className="tag">{p.pdvCode ? `PDV ${p.pdvCode}` : 'Códigos nas opções'}</span>
                 )}
-                {pos < lista.length - 1 ? (
-                  <SetaSimples
-                    dir="descer"
-                    label={`Descer ${p.name}`}
-                    onClick={() => act(() => api.moveProduto(p.id, 'descer', categoryId), setProdutos)}
-                  />
-                ) : (
-                  <SetaVazia />
-                )}
+                {p.priceHidden && <span className="tag">Preço oculto</span>}
+                {!p.available && <span className="tag">Indisponível</span>}
               </span>
-            )
-          ) : (
-            <>
-              <input
-                type="checkbox"
-                role="switch"
-                className="interruptor"
-                aria-label={`${p.name} disponível`}
-                checked={p.available}
-                onChange={() =>
-                  act(
-                    () => api.disponivel(p.id, !p.available),
-                    setProdutos,
-                    `${p.name}: ${p.available ? 'indisponível' : 'disponível'} no cardápio.`,
-                  )
-                }
-              />
-              <a className="prow__editar" href={`#produto/${p.id}`} aria-label={`Editar ${p.name}`} title="Editar">
-                <Icone d={LAPIS} />
-              </a>
-            </>
-          )}
-        </li>
-      ))}
+            </span>
+            {precoDaLinha(lote, p) && <span className="prow__preco">{precoDaLinha(lote, p)}</span>}
+          </>
+        );
+        return (
+          <li key={p.id} className={p.available ? 'prow-item' : 'prow-item prow-item--off'}>
+            {ordenar ? (
+              <div className="prow">
+                {resumo}
+                {categoryId !== null && (
+                  <span className="prow__order">
+                    {pos > 0 ? (
+                      <SetaSimples
+                        dir="subir"
+                        label={`Subir ${p.name}`}
+                        onClick={() => act(() => api.moveProduto(p.id, 'subir', categoryId), setProdutos)}
+                      />
+                    ) : (
+                      <SetaVazia />
+                    )}
+                    {pos < lista.length - 1 ? (
+                      <SetaSimples
+                        dir="descer"
+                        label={`Descer ${p.name}`}
+                        onClick={() => act(() => api.moveProduto(p.id, 'descer', categoryId), setProdutos)}
+                      />
+                    ) : (
+                      <SetaVazia />
+                    )}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="prow prow__abrir"
+                aria-expanded={aberto}
+                aria-controls={idExp}
+                onClick={() => alternar(p.id)}
+              >
+                {resumo}
+                <span className={aberto ? 'prow__seta prow__seta--aberta' : 'prow__seta'}>
+                  <Icone d={SETA_ABRIR} />
+                </span>
+              </button>
+            )}
+            {aberto && (
+              <div className="prow__exp" id={idExp}>
+                {preco?.price !== null && preco !== undefined && (
+                  <div className="exp__linha">
+                    <span>Preço</span>
+                    <CampoPreco
+                      rotulo={`Preço de ${p.name}`}
+                      unidade={unidade}
+                      chave={`p${p.id}`}
+                      original={preco.price}
+                      texto={lote.edits[`p${p.id}`]}
+                      priceMode={null}
+                      onChange={lote.set}
+                    />
+                  </div>
+                )}
+                {preco?.options.map((o) => (
+                  <div key={o.id} className="exp__linha">
+                    <span>
+                      {o.groupName} · {o.name}
+                      <small>{o.priceMode === 'add' ? 'soma ao preço' : 'troca o preço'}</small>
+                    </span>
+                    <CampoPreco
+                      rotulo={`${p.name}, ${o.groupName} ${o.name}`}
+                      unidade={o.priceMode === 'add' ? '+' : unidade}
+                      chave={`o${o.id}`}
+                      original={o.price}
+                      texto={lote.edits[`o${o.id}`]}
+                      priceMode={o.priceMode}
+                      onChange={lote.set}
+                    />
+                  </div>
+                ))}
+                <label className="exp__linha">
+                  <span>Disponível no cardápio</span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="interruptor"
+                    checked={p.available}
+                    onChange={() =>
+                      act(
+                        () => api.disponivel(p.id, !p.available),
+                        setProdutos,
+                        `${p.name}: ${p.available ? 'indisponível' : 'disponível'} no cardápio.`,
+                      )
+                    }
+                  />
+                </label>
+                <label className="exp__linha">
+                  <span>Ocultar o preço no site</span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="interruptor"
+                    checked={p.priceHidden}
+                    onChange={() =>
+                      act(
+                        () => api.precoOculto(p.id, !p.priceHidden),
+                        setProdutos,
+                        `${p.name}: preço ${p.priceHidden ? 'visível' : 'oculto'} no site.`,
+                      )
+                    }
+                  />
+                </label>
+                <div className="exp__acoes">
+                  <a className="exp__editar" href={`#produto/${p.id}`} aria-label={`Editar ${p.name}`}>
+                    <Icone d={LAPIS} />
+                    Editar cadastro completo
+                  </a>
+                  <button
+                    type="button"
+                    className="exp__excluir"
+                    aria-label={`Excluir ${p.name}`}
+                    onClick={() => {
+                      if (!window.confirm(`Excluir ${p.name}? Isso não pode ser desfeito.`)) return;
+                      void act(
+                        () => api.excluiProduto(p.id),
+                        (ps) => {
+                          setProdutos(ps);
+                          lote.recarregar();
+                        },
+                        `${p.name} excluído.`,
+                      );
+                    }}
+                  >
+                    <Icone d={LIXEIRA} />
+                    Excluir
+                  </button>
+                </div>
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
+
+const LIXEIRA = 'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3';
 
 /** Filtro da lista de produtos: todos, um cardápio, ou os sem cardápio. */
 type Filtro = number | 'todas' | 'sem';

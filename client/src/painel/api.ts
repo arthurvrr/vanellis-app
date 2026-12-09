@@ -113,6 +113,9 @@ export const api = {
   produtos: () => call<ProdutoLista[]>('GET', '/painel/catalogo/produtos'),
   disponivel: (id: number, available: boolean) =>
     call<ProdutoLista[]>('PUT', `/painel/catalogo/produtos/${id}/disponivel`, { available }),
+  /** Oculta ou mostra o preço do produto no site, direto da lista (RF69, RF97). */
+  precoOculto: (id: number, hidden: boolean) =>
+    call<ProdutoLista[]>('PUT', `/painel/catalogo/produtos/${id}/preco-oculto`, { hidden }),
   /** Sobe ou desce o produto num cardápio dele; cada cardápio tem a sua ordem (C134). */
   moveProduto: (id: number, direcao: 'subir' | 'descer', categoryId: number) =>
     call<ProdutoLista[]>('POST', `/painel/catalogo/produtos/${id}/mover`, { direcao, categoryId }),

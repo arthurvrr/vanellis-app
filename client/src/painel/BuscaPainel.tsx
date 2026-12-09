@@ -35,7 +35,7 @@ const TELAS: Entrada[] = [
     keywords: 'natal ceia ano novo páscoa especial período ocultar',
   },
   { title: 'Novo produto', section: 'Produtos', href: '#produto/novo', keywords: 'cadastrar criar adicionar modelo' },
-  { title: 'Preços', section: 'Produtos', href: '#precos', keywords: 'reajuste valor preço tabela pdv' },
+  { title: 'Preços', section: 'Produtos', href: '#produtos/lista', keywords: 'reajuste valor preço tabela pdv' },
   {
     title: 'Horário em vigor',
     section: 'Agenda',
