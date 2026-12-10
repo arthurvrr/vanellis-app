@@ -104,15 +104,15 @@ export function cardPrice(product: ProductDTO, selection: Selection): CardPrice 
   return { fromPrice: false, value: current, unit };
 }
 
-/** Foto do card: a da opção escolhida no grupo que controla a foto, senão a do produto. */
+/**
+ * Foto do card: a da opção escolhida no grupo que controla a foto; antes da escolha, a do produto.
+ * Opção escolhida sem foto própria fica sem foto (`null`, o site mostra "Foto em breve"): a foto do
+ * produto ali daria a entender que é aquela opção (RF98).
+ */
 export function cardImage(product: ProductDTO, selection: Selection): string | null {
   const group = product.groups.find((g) => g.controlsImage);
-  if (group) {
-    const id = selection[group.id]?.[0];
-    const option = group.options.find((o) => o.id === id);
-    if (option?.imageUrl) return option.imageUrl;
-  }
-  return product.imageUrl;
+  const option = group?.options.find((o) => o.id === selection[group.id]?.[0]);
+  return option ? option.imageUrl : product.imageUrl;
 }
 
 export function formatBRL(value: number): string {

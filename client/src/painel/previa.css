@@ -23,9 +23,26 @@ body {
   aspect-ratio: 4 / 3;
   object-fit: cover;
 }
+/* Foto ausente: a mesma moldura "Foto em breve" do site, nas cores do painel (RF98). */
 .photo--empty {
-  display: block;
+  display: flex;
+  box-sizing: border-box;
+  padding: 0.6rem;
   background: var(--p-superficie-2);
+}
+.photo__moldura {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border: 1.5px dashed var(--p-borda-forte, var(--p-texto-2));
+  border-radius: 8px;
+  color: var(--p-texto-2);
+}
+.photo__texto {
+  font-size: 0.85rem;
 }
 .card__body {
   display: grid;

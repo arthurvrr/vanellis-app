@@ -237,7 +237,7 @@ export function validateProduct(p: ProductForm): FormProblems {
       const problema = grp.priceMode && problemaPreco(o.price, grp.priceMode);
       if (problema) errors.push(`${ol}: ${minuscula(problema)}`);
       if (grp.hasWeight && !weight(o.weightMinKg, o.weightMaxKg)) errors.push(`${ol}: informe a faixa de peso`);
-      if (grp.controlsImage && !o.imageUrl) warnings.push(`${ol}: sem foto (o card usa a foto do produto)`);
+      if (grp.controlsImage && !o.imageUrl) warnings.push(`${ol}: sem foto (o cliente vê "Foto em breve")`);
     });
   });
 

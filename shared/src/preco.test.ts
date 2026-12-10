@@ -328,8 +328,14 @@ describe('foto do card', () => {
     ],
   });
 
-  it('opção escolhida sem foto mantém a foto do produto', () => {
-    expect(cardImage(product({ groups: [cor] }), { 80: [801] })).toBe('/p.jpg');
+  // A foto do produto numa opção sem foto dava a entender que era aquela opção (RF98, C207).
+  it('opção escolhida sem foto fica sem foto, e não com a do produto', () => {
+    expect(cardImage(product({ groups: [cor] }), { 80: [801] })).toBeNull();
+  });
+
+  it('antes de escolher a opção, vale a foto do produto', () => {
+    expect(cardImage(product({ groups: [cor] }), {})).toBe('/p.jpg');
+    expect(cardImage(product({ groups: [cor] }), { 80: [] })).toBe('/p.jpg');
   });
 
   it('grupo que não controla a foto não troca a foto', () => {

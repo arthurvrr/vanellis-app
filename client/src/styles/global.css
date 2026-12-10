@@ -1364,10 +1364,40 @@ body {
   color: #f3e3c3;
 }
 
-/* Foto ausente: fundo neutro com o tom da padaria */
+/* Foto ausente: moldura tracejada com uma câmera e "Foto em breve" (RF98). Tracejada e clara,
+   para não parecer foto nem erro. */
 .photo--empty {
-  display: block;
-  background: linear-gradient(135deg, #efe3c9 0%, #e2cfa8 100%);
+  display: flex;
+  box-sizing: border-box;
+  padding: 0.6rem;
+  background: var(--creme);
+}
+.photo__moldura {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border: 1.5px dashed var(--dourado);
+  border-radius: 8px;
+  color: var(--marrom);
+  text-align: center;
+}
+.photo__texto {
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+/* No carrinho a foto é pequena: só a câmera. */
+.cart__img.photo--empty {
+  padding: 0.25rem;
+}
+.cart__img .photo__texto {
+  display: none;
+}
+.cart__img .photo__moldura svg {
+  width: 22px;
+  height: 22px;
 }
 
 /* ---------- Computador: 2 colunas de cards compactos e painel do produto maior ---------- */
