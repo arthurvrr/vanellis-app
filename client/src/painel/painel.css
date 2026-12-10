@@ -2711,3 +2711,113 @@ button.prow__editar {
 .agenda__block > .segmentado {
   margin-bottom: 0.75rem;
 }
+
+/* ---------- Lista de produtos que se expande (RF97) ---------- */
+.prow-item--off .prow__info strong,
+.prow-item--off .thumb {
+  opacity: 0.55;
+}
+/* A linha inteira abre e fecha: um botão sem a aparência de botão. */
+.prow__abrir {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.prow__abrir:hover {
+  background: var(--p-superficie-2);
+}
+.prow__preco {
+  flex: none;
+  font-size: 0.9rem;
+  color: var(--p-texto-2);
+  white-space: nowrap;
+}
+.prow__seta {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  color: var(--p-texto-2);
+  transition: transform 0.15s ease;
+}
+.prow__seta--aberta {
+  transform: rotate(180deg);
+}
+/* O conteúdo aberto começa na coluna do nome, depois da foto. */
+.prow__exp {
+  padding: 0 0.9rem 0.75rem calc(0.9rem + 3rem + 0.75rem);
+}
+.exp__linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  border-top: 1px solid var(--p-borda);
+}
+.exp__linha:first-child {
+  border-top: 0;
+}
+.exp__linha > span {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.95rem;
+}
+.exp__linha small {
+  font-size: 0.75rem;
+  color: var(--p-texto-2);
+}
+.exp__linha .preco-campo {
+  flex: 0 0 11rem;
+}
+.exp__acoes {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--p-borda);
+}
+.exp__editar,
+.exp__excluir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--p-texto);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.exp__editar {
+  margin-left: -0.5rem;
+}
+.exp__excluir {
+  color: var(--p-perigo);
+}
+.exp__editar:hover {
+  background: var(--p-superficie-2);
+}
+.exp__excluir:hover {
+  background: var(--p-perigo-fundo);
+}
+@media (max-width: 560px) {
+  .prow__exp {
+    padding-left: 0.9rem;
+  }
+  .exp__linha .preco-campo {
+    flex-basis: 9.5rem;
+  }
+}
+/* Com a barra de salvar no rodapé, folga no fim da lista para ela não cobrir o último produto. */
+.produtos:has(.precos__barra) {
+  padding-bottom: 7rem;
+}

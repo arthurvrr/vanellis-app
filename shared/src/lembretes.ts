@@ -38,8 +38,9 @@ export const REMINDERS: {
     label: 'Preços',
     help: 'Conferir se os preços batem com o PDV.',
     defaultDays: 30,
-    href: '#precos',
-    screen: 'Preços',
+    // Os preços ficam na Lista de produtos desde o RF97.
+    href: '#produtos/lista',
+    screen: 'Lista de produtos',
   },
 ];
 // Stryker restore StringLiteral

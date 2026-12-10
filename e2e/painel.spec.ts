@@ -1,7 +1,7 @@
 // Painel: mudanças não salvas não se perdem sem aviso (itens G21 e G22 da revisão externa, C65).
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { diaBrasilia, entrarNoPainel } from './ajuda';
+import { diaBrasilia, entrarNoPainel, editarPelaLista } from './ajuda';
 
 /** Responde à próxima pergunta do navegador (window.confirm) e devolve o texto dela. */
 function responderPergunta(page: Page, aceitar: boolean): Promise<string> {
@@ -37,9 +37,7 @@ test('G21: seção da agenda com mudança não salva pergunta antes de ir a outr
 
 test('G22: produto editado sem salvar, clique em Agenda: pergunta antes de sair', async ({ page }) => {
   await entrarNoPainel(page, '#produtos/lista');
-  const lista = await (await page.request.get('/api/painel/catalogo/produtos')).json();
-  const coxinha = lista.find((p: { name: string }) => p.name === 'Coxinha');
-  await page.locator(`a[href="#produto/${coxinha.id}"]`).click();
+  await editarPelaLista(page, 'Coxinha');
   const nome = page.getByLabel('Nome', { exact: true });
   await expect(nome).toHaveValue('Coxinha');
   await nome.fill('Coxinha sem salvar');
@@ -70,7 +68,7 @@ test('G22: salvar o produto volta à lista sem perguntar nada', async ({ page })
     void d.dismiss();
   });
   try {
-    await page.locator(`a[href="#produto/${coxinha.id}"]`).click();
+    await editarPelaLista(page, 'Coxinha');
     await page.getByLabel('Nome', { exact: true }).fill('Coxinha G22');
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Coxinha G22 salvo.')).toBeVisible();
@@ -123,7 +121,7 @@ test('foto de um sabor: durante o envio não dá para salvar, e a foto fica grav
     await route.continue();
   });
   try {
-    await page.locator(`a[href="#produto/${torta.id}"]`).click();
+    await editarPelaLista(page, 'Torta Baixa');
     const sabores = original.groups.find((g: { name: string }) => g.name === 'Sabor');
     const indice = sabores.options.findIndex((o: { name: string }) => o.name === 'Banoffee');
     await page.getByLabel('Foto da opção').nth(indice).setInputFiles({ name: 'banoffee.png', mimeType: 'image/png', buffer: PNG });
@@ -161,7 +159,7 @@ test('foto grande do celular é reduzida no navegador antes do envio, e passa me
   const torta = lista.find((p: { name: string }) => p.name === 'Torta Baixa');
   const original = await (await api.get(`/api/painel/catalogo/produtos/${torta.id}/cadastro`)).json();
   try {
-    await page.locator(`a[href="#produto/${torta.id}"]`).click();
+    await editarPelaLista(page, 'Torta Baixa');
     const envio = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/painel/imagens'));
     await page.getByLabel('Foto', { exact: true }).setInputFiles({ name: 'camera.png', mimeType: 'image/png', buffer: grande });
     const cabecalhos = await (await envio).allHeaders();

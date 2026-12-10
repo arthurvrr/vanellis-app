@@ -60,6 +60,21 @@ describe('Lista de produtos', () => {
     expect((await site()).produtos.find((p: { id: number }) => p.id === id).available).toBe(true);
   });
 
+  it('C206: ocultar e mostrar o preço de um produto pela lista vale na hora no site (RF97)', async () => {
+    const id = await idOf('Coxinha');
+    const r = await op('PUT', `/api/painel/catalogo/produtos/${id}/preco-oculto`, { hidden: true });
+    expect(r.status).toBe(200);
+    expect(r.body.find((p: { id: number }) => p.id === id).priceHidden).toBe(true);
+    const oculto = (await site()).produtos.find((p: { id: number }) => p.id === id);
+    expect(oculto.priceHidden).toBe(true);
+    expect(oculto.basePrice).toBeNull();
+    await op('PUT', `/api/painel/catalogo/produtos/${id}/preco-oculto`, { hidden: false });
+    expect((await site()).produtos.find((p: { id: number }) => p.id === id).basePrice).toBe(1.6);
+    expect((await op('PUT', `/api/painel/catalogo/produtos/${id}/preco-oculto`, { hidden: 'sim' })).status).toBe(400);
+    expect((await op('PUT', '/api/painel/catalogo/produtos/999999/preco-oculto', { hidden: true })).status).toBe(404);
+    expect((await app.browser()('PUT', `/api/painel/catalogo/produtos/${id}/preco-oculto`, { hidden: true })).status).toBe(401);
+  });
+
   it('C44: subir um produto muda a ordem no site; o primeiro não sobe', async () => {
     const id = await idOf('Coxinha');
     await op('POST', `/api/painel/catalogo/produtos/${id}/mover`, { direcao: 'subir', categoryId: salgados });

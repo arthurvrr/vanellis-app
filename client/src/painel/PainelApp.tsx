@@ -10,12 +10,11 @@ import { Contas } from './Contas';
 import { Inicio } from './Inicio';
 import { Icone } from './ListaAgrupada';
 import { Login } from './Login';
-import { Precos } from './Precos';
 import { Produtos } from './Produtos';
 import { podeSair } from './saida';
 import { barraRecolhida, guardarBarra } from './tema';
 
-type Tela = 'inicio' | 'avisos' | 'produtos' | 'precos' | 'agenda' | 'configuracoes' | 'contas';
+type Tela = 'inicio' | 'avisos' | 'produtos' | 'agenda' | 'configuracoes' | 'contas';
 
 interface SubItem {
   nome: string;
@@ -53,7 +52,6 @@ const SECOES: Secao[] = [
       { nome: 'Lista de produtos', href: '#produtos/lista' },
       { nome: 'Categorias', href: '#categorias' },
       { nome: 'Novo produto', href: '#produto/novo' },
-      { nome: 'Preços', href: '#precos' },
     ],
   },
   {
@@ -91,8 +89,9 @@ const SECOES: Secao[] = [
 function telaDoEndereco(): Tela {
   const h = window.location.hash.slice(1);
   const base = h.split('/')[0];
-  if (base === 'produto' || base === 'categorias' || base === 'produtos-sem-pdv') return 'produtos';
-  if (['inicio', 'avisos', 'produtos', 'precos', 'agenda', 'configuracoes', 'contas'].includes(base!)) return base as Tela;
+  // '#precos' era a tela Preços, hoje parte da Lista de produtos (RF97).
+  if (base === 'produto' || base === 'categorias' || base === 'produtos-sem-pdv' || base === 'precos') return 'produtos';
+  if (['inicio', 'avisos', 'produtos', 'agenda', 'configuracoes', 'contas'].includes(base!)) return base as Tela;
   return 'inicio';
 }
 
@@ -112,7 +111,7 @@ const GRUPOS: { id: string; nome: string; secoes: Secao['id'][] }[] = [
   { id: 'sistema', nome: 'Sistema', secoes: ['configuracoes'] },
 ];
 
-const secaoDaTela = (t: Tela): Secao['id'] => (t === 'contas' ? 'configuracoes' : t === 'precos' ? 'produtos' : t);
+const secaoDaTela = (t: Tela): Secao['id'] => (t === 'contas' ? 'configuracoes' : t);
 
 /** De quanto em quanto tempo os avisos são conferidos com a tela parada. */
 const AVISOS_MS = 60_000;
@@ -371,7 +370,6 @@ export function PainelApp() {
             <Avisos dados={avisos} onAtualizar={setAvisos} onRecarregar={recarregarAvisos} onAuthError={onAuthError} />
           )}
           {atual === 'produtos' && <Produtos onAuthError={onAuthError} />}
-          {atual === 'precos' && <Precos onAuthError={onAuthError} />}
           {atual === 'agenda' && <Agenda onAuthError={onAuthError} />}
           {atual === 'configuracoes' && <Configuracoes papel={sessao.papel} onAuthError={onAuthError} />}
           {atual === 'contas' && <Contas onAuthError={onAuthError} />}

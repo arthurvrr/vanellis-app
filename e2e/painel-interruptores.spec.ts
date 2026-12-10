@@ -1,7 +1,7 @@
 // Interruptores no painel (RF81; C187, C188): as opções de ligar e desligar deixam de ser caixas de
 // seleção e viram interruptores, com o mesmo efeito.
 import { expect, test, type Page } from '@playwright/test';
-import { adicionar, entrarNoPainel } from './ajuda';
+import { abrirNaLista, adicionar, entrarNoPainel } from './ajuda';
 
 const conteudo = (page: Page) => page.locator('.painel__main');
 
@@ -12,8 +12,9 @@ async function idDoProduto(page: Page, nome: string): Promise<number> {
 
 test('C187: nas telas do painel, ligar e desligar é sempre um interruptor', async ({ page }) => {
   await entrarNoPainel(page, '#produtos/lista');
-  // Na lista, cada produto tem o seu interruptor Disponível (RF89).
-  await expect(conteudo(page).getByRole('switch', { name: 'Coxinha disponível' })).toBeVisible();
+  // Na lista, o interruptor Disponível aparece ao abrir o produto (RF97).
+  const coxinha = await abrirNaLista(page, 'Coxinha');
+  await expect(coxinha.getByRole('switch', { name: 'Disponível no cardápio' })).toBeVisible();
   await expect(conteudo(page).getByRole('checkbox')).toHaveCount(0);
 
   await page.goto(`/painel/#produto/${await idDoProduto(page, 'Coxinha')}`);
