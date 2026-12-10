@@ -321,39 +321,18 @@ function HorarioEmVigor({ agenda, muda, ocupado, marcar }: SecaoProps) {
   );
 }
 
-/** 2. Mudanças programadas (C26–C28). */
-function ProximasMudancas({ agenda, muda, ocupado, marcar }: SecaoProps) {
-  const [programando, setProgramando] = useState(false);
-  const [mudanca, setMudanca] = useState({ validFrom: '', validUntil: '', semana: toSemana([]) });
-  const [semanaInicial, setSemanaInicial] = useState('');
-  usePendente(
-    marcar,
-    'mudancas',
-    programando && (mudanca.validFrom !== '' || mudanca.validUntil !== '' || JSON.stringify(mudanca.semana) !== semanaInicial),
-  );
-
-  const abrir = () => {
-    const semana = toSemana(agenda.current?.hours ?? []);
-    setMudanca({ validFrom: '', validUntil: '', semana });
-    setSemanaInicial(JSON.stringify(semana));
-    setProgramando(true);
-  };
-  const salvar = async (e: FormEvent) => {
-    e.preventDefault();
-    const ok = await muda(
-      'POST',
-      '/mudancas',
-      { validFrom: mudanca.validFrom, validUntil: mudanca.validUntil || null, hours: fromSemana(mudanca.semana) },
-      'Mudança programada.',
-    );
-    if (ok) setProgramando(false);
-  };
-
+/** 2. Mudanças programadas (C26–C28): a lista, com "+ Nova mudança" levando à tela própria (RF99). */
+function ProximasMudancas({ agenda, muda }: SecaoProps) {
   return (
     <Bloco
       id="mudancas"
       titulo="Próximas mudanças"
-      ajuda="Um horário novo a partir de uma data. Com data de fim, o horário normal volta sozinho depois."
+      dica="Um horário novo a partir de uma data. Com data de fim, o horário normal volta sozinho depois."
+      acao={
+        <a className="add toolbar__new" href="#agenda/mudancas/nova">
+          + Nova mudança
+        </a>
+      }
     >
       <Lista vazia="Nenhuma mudança programada.">
         {agenda.upcoming.map((s) => (
@@ -369,8 +348,45 @@ function ProximasMudancas({ agenda, muda, ocupado, marcar }: SecaoProps) {
           </Item>
         ))}
       </Lista>
-      {programando ? (
-        <form className="agenda__form" onSubmit={salvar}>
+    </Bloco>
+  );
+}
+
+/**
+ * A tela de uma mudança nova (RF99; C208): datas, a semana (começa com o horário em vigor) e, no
+ * fim, Programar e Cancelar. Uma mudança programada não se edita: remove e programa outra.
+ */
+function EditorMudanca({
+  agenda,
+  muda,
+  ocupado,
+  marcar,
+  navegar,
+}: SecaoProps & { navegar: (hash: string, aviso: Msg) => void }) {
+  const [inicial] = useState(() => ({ validFrom: '', validUntil: '', semana: toSemana(agenda.current?.hours ?? []) }));
+  const [mudanca, setMudanca] = useState(inicial);
+  usePendente(marcar, 'mudancas', JSON.stringify(mudanca) !== JSON.stringify(inicial));
+
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    const ok = await muda(
+      'POST',
+      '/mudancas',
+      { validFrom: mudanca.validFrom, validUntil: mudanca.validUntil || null, hours: fromSemana(mudanca.semana) },
+      '',
+    );
+    if (!ok) return;
+    // Gravado: nada a perder. Desliga o aviso antes de trocar de tela (a troca é imediata).
+    marcar('mudancas', false);
+    avisarAoSair(null);
+    navegar('#agenda/mudancas', { ok: true, text: 'Mudança programada.' });
+  };
+
+  return (
+    <section className="agenda__secao" id="agenda-mudancas" aria-labelledby="mudanca-titulo">
+      <h2 id="mudanca-titulo">Nova mudança</h2>
+      <form onSubmit={salvar}>
+        <div className="card-form agenda__block">
           <div className="agenda__inline">
             <div className="field">
               <label htmlFor="mud-inicio">Começa em</label>
@@ -384,7 +400,12 @@ function ProximasMudancas({ agenda, muda, ocupado, marcar }: SecaoProps) {
               />
             </div>
             <div className="field">
-              <label htmlFor="mud-fim">Termina em (opcional)</label>
+              <div className="check-ajuda">
+                <label htmlFor="mud-fim">Termina em (opcional)</label>
+                <Ajuda sobre="Termina em (opcional)">
+                  Depois desta data, o horário em vigor volta sozinho. Sem data de fim, a mudança fica valendo.
+                </Ajuda>
+              </div>
               <input
                 id="mud-fim"
                 type="date"
@@ -394,23 +415,24 @@ function ProximasMudancas({ agenda, muda, ocupado, marcar }: SecaoProps) {
               />
             </div>
           </div>
-          <EditorSemana value={mudanca.semana} onChange={(s) => setMudanca({ ...mudanca, semana: s })} />
+          <EditorSemana value={mudanca.semana} onChange={(semana) => setMudanca({ ...mudanca, semana })} />
           <ProblemaSemana semana={mudanca.semana} />
-          <div className="agenda__actions">
-            <button type="button" className="link" onClick={() => setProgramando(false)}>
-              Cancelar
-            </button>
-            <button type="submit" className="add" disabled={ocupado || problemaSemana(mudanca.semana) !== null}>
-              Programar mudança
-            </button>
-          </div>
-        </form>
-      ) : (
-        <button type="button" className="switch__btn agenda__open" onClick={abrir}>
-          Programar mudança
-        </button>
-      )}
-    </Bloco>
+        </div>
+
+        <div className="editor__acoes-fim">
+          <button
+            type="submit"
+            className="add editor__salvar"
+            disabled={ocupado || problemaSemana(mudanca.semana) !== null}
+          >
+            Programar
+          </button>
+          <button type="button" className="linha-acao" onClick={() => (window.location.hash = '#agenda/mudancas')}>
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
 
@@ -1138,6 +1160,9 @@ function secaoDoEndereco(): SecaoAgenda | null {
   return s !== undefined && s in SECOES ? (s as SecaoAgenda) : null;
 }
 
+/** '#agenda/mudancas/nova' = programar uma mudança na tela própria (RF99). */
+const mudancaNovaNoEndereco = () => window.location.hash === '#agenda/mudancas/nova';
+
 /** '#agenda/especiais/2026-12-24' = editar essa data; 'nova' = cadastrar; null = a lista (RF96). */
 function dataEspecialDoEndereco(): string | null {
   return window.location.hash.match(/^#agenda\/especiais\/(nova|\d{4}-\d{2}-\d{2})$/)?.[1] ?? null;
@@ -1150,6 +1175,7 @@ export function Agenda({ onAuthError }: { onAuthError: (e: unknown) => boolean }
   const [pendentes, setPendentes] = useState<Record<string, boolean>>({});
   const [secao, setSecao] = useState(secaoDoEndereco);
   const [dataEspecial, setDataEspecial] = useState(dataEspecialDoEndereco);
+  const [mudancaNova, setMudancaNova] = useState(mudancaNovaNoEndereco);
   // Aviso para a tela de destino (ex.: "Data especial cadastrada." na lista): trocar de tela limpa o
   // aviso anterior, e este entra depois da troca.
   const avisoDaTroca = useRef<Msg>(null);
@@ -1182,6 +1208,7 @@ export function Agenda({ onAuthError }: { onAuthError: (e: unknown) => boolean }
     const ir = () => {
       setSecao(secaoDoEndereco());
       setDataEspecial(dataEspecialDoEndereco());
+      setMudancaNova(mudancaNovaNoEndereco());
       setMsg(avisoDaTroca.current);
       avisoDaTroca.current = null;
       window.scrollTo({ top: 0 });
@@ -1229,6 +1256,16 @@ export function Agenda({ onAuthError }: { onAuthError: (e: unknown) => boolean }
           data={dataEspecial === 'nova' ? null : dataEspecial}
           navegar={navegar}
         />
+      </div>
+    );
+  }
+
+  if (secao === 'mudancas' && mudancaNova) {
+    return (
+      <div className="painel__page agenda">
+        <Voltar href="#agenda/mudancas" para="Próximas mudanças" />
+        {aviso}
+        <EditorMudanca {...props} navegar={navegar} />
       </div>
     );
   }

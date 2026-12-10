@@ -2821,3 +2821,9 @@ button.prow__editar {
 .produtos:has(.precos__barra) {
   padding-bottom: 7rem;
 }
+
+/* Rótulo de campo com "?" (RF99): o alvo de toque do "?" não aumenta a linha do rótulo, e o campo
+   fica alinhado com os vizinhos que não têm "?". */
+.field > .check-ajuda .ajuda__botao {
+  margin-block: -0.9rem;
+}
