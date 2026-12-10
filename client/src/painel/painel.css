@@ -2757,10 +2757,6 @@ button.prow__editar {
   justify-content: space-between;
   gap: 1rem;
   min-height: 2.75rem;
-  border-top: 1px solid var(--p-borda);
-}
-.exp__linha:first-child {
-  border-top: 0;
 }
 .exp__linha > span {
   display: flex;
@@ -2779,7 +2775,6 @@ button.prow__editar {
   justify-content: space-between;
   align-items: center;
   padding-top: 0.5rem;
-  border-top: 1px solid var(--p-borda);
 }
 .exp__editar,
 .exp__excluir {
