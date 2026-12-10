@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useCart } from '../lib/cart';
 import { QuantityStepper } from './QuantityStepper';
+import { Photo } from './Photo';
 
 // Tela 2 do cliente: itens do carrinho e total estimado (RF03, RF27). O cliente confere e
 // segue para a tela de retirada e dados.
@@ -72,7 +73,7 @@ export function CartView({
               const choices = describeSelection(product, line.selection);
               return (
                 <li key={line.key} className="cart__item">
-                  {image && <img className="cart__img" src={image} alt="" />}
+                  <Photo src={image} className="cart__img" />
                   <div className="cart__info">
                     <p className="cart__name">{product.name}</p>
                     {choices && <p className="cart__choices">{choices}</p>}
