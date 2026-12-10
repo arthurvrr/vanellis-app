@@ -199,8 +199,12 @@ test('C195: a Agenda é uma lista agrupada, e sair de uma seção com mudança p
 test('C196: o novo período sugerido não se sobrepõe aos que existem', async ({ page }) => {
   await entrarNoPainel(page, '#agenda/horario');
   const quarta = page.getByRole('group', { name: 'Quarta' });
+  // count() não espera a tela: ainda em "Carregando…" ele dá zero, o laço não remove nada e a
+  // Quarta chega depois com o horário salvo (o C196 falhava assim, cerca de metade das vezes).
+  await expect(quarta).toBeVisible();
   const remover = quarta.getByRole('button', { name: /^Remover o horário/ });
   while (await remover.count()) await remover.first().click();
+  await expect(quarta).toContainText('Fechado');
   const adicionar = quarta.getByRole('button', { name: 'Adicionar horário na Quarta' });
   // 7h às 12h e 14h às 21h.
   await adicionar.click();
