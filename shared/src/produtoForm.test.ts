@@ -352,7 +352,7 @@ describe('validação: grupos e opções', () => {
     const g = grupo('Cor', { controlsImage: true, options: [opt('Azul', { imageUrl: '/a.webp' }), opt('Rosa')] });
     expect(validateProduct(base({ groups: [g] }))).toEqual({
       errors: [],
-      warnings: ['Grupo 1 (Cor), opção Rosa: sem foto (o card usa a foto do produto)'],
+      warnings: ['Grupo 1 (Cor), opção Rosa: sem foto (o cliente vê "Foto em breve")'],
     });
     expect(avisos({ groups: [grupo('Cor', { options: [opt('Rosa')] })] })).toEqual([]);
   });

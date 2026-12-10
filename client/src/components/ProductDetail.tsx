@@ -21,15 +21,11 @@ import { QuantityStepper } from './QuantityStepper';
 // que o produto tiver, sem tipos fixos. Preço do kg no topo e, com o tamanho escolhido, a
 // estimativa antes do botão (RN49); avisos ficam no checkout (RN48).
 export function ProductDetail({ product, onAdded }: { product: ProductDTO; onAdded: () => void }) {
-  const [selection, setSelection] = useState<Selection>({});
-  const [quantity, setQuantity] = useState(product.minQuantity);
   const { add } = useCart();
   const toast = useToast();
 
-  const blocked = cannotAdd(product, selection);
-
   // Depois de adicionar, o detalhe fecha e a confirmação aparece no canto (RF48).
-  const onAdd = () => {
+  const onAdd = (selection: Selection, quantity: number) => {
     const result = add(product.id, selection, quantity);
     if (result === 'full') {
       toast('Carrinho cheio: remova um item para adicionar outro.', 'error');
@@ -40,6 +36,24 @@ export function ProductDetail({ product, onAdded }: { product: ProductDTO; onAdd
     );
     onAdded();
   };
+
+  return <ProductDetailView product={product} onAdd={onAdd} />;
+}
+
+/**
+ * O card expandido sem carrinho: o site passa `onAdd`; a prévia do editor do painel (RF91) usa
+ * o mesmo desenho sem `onAdd`, e o Adicionar fica desativado.
+ */
+export function ProductDetailView({
+  product,
+  onAdd,
+}: {
+  product: ProductDTO;
+  onAdd?: (selection: Selection, quantity: number) => void;
+}) {
+  const [selection, setSelection] = useState<Selection>({});
+  const [quantity, setQuantity] = useState(product.minQuantity);
+  const blocked = cannotAdd(product, selection);
 
   const toggle = (group: OptionGroupDTO, optionId: number) => {
     setSelection((prev) => {
@@ -131,7 +145,12 @@ export function ProductDetail({ product, onAdded }: { product: ProductDTO; onAdd
             label={`Quantidade de ${product.name}`}
             disabled={!product.available}
           />
-          <button type="button" className="add" disabled={blocked !== null} onClick={onAdd}>
+          <button
+            type="button"
+            className="add"
+            disabled={blocked !== null || !onAdd}
+            onClick={() => onAdd?.(selection, quantity)}
+          >
             Adicionar
           </button>
         </div>

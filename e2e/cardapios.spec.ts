@@ -179,7 +179,9 @@ test('pelo painel: o editor acrescenta e tira cardápios; excluir um cardápio d
       expect(d.message()).not.toContain('sem cardápio');
       void d.accept();
     });
-    await page.getByRole('listitem').filter({ hasText: 'Ceia E2E' }).getByRole('button', { name: 'Excluir' }).click();
+    // Excluir fica na tela da categoria (RF93).
+    await page.getByRole('link', { name: 'Editar Ceia E2E', exact: true }).click();
+    await page.getByRole('button', { name: 'Excluir categoria' }).click();
     await expect(page.getByText('Categoria Ceia E2E excluída.')).toBeVisible();
     const quiche = await (await page.request.get(`/api/painel/catalogo/produtos/${m.quiche}/cadastro`)).json();
     expect(quiche.categoryIds).toEqual([m.salgados]);
@@ -189,13 +191,15 @@ test('pelo painel: o editor acrescenta e tira cardápios; excluir um cardápio d
       expect(d.message()).toContain('1 produto fica sem cardápio e sai do site');
       void d.accept();
     });
-    await page.getByRole('listitem').filter({ hasText: 'Ceia 2 E2E' }).getByRole('button', { name: 'Excluir' }).click();
+    // Excluir fica na tela da categoria (RF93).
+    await page.getByRole('link', { name: 'Editar Ceia 2 E2E', exact: true }).click();
+    await page.getByRole('button', { name: 'Excluir categoria' }).click();
     await expect(page.getByText('Categoria Ceia 2 E2E excluída.')).toBeVisible();
     const panetone = await (await page.request.get(`/api/painel/catalogo/produtos/${m.panetone}/cadastro`)).json();
     expect(panetone.categoryIds).toEqual([]);
 
     // Os sem cardápio aparecem num grupo próprio da lista de produtos.
-    await page.goto('/painel/#produtos');
+    await page.goto('/painel/#produtos/lista');
     const sem = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sem cardápio' }) });
     await expect(sem.getByText('Chester E2E')).toBeVisible();
     await expect(sem.getByText('Panetone E2E')).toBeVisible();

@@ -46,7 +46,7 @@ async function ocultarPreco(page: Page) {
 test('C146–C149: o produto de preço oculto é pedido junto com outros e o valor dele fica a informar', async ({ page }) => {
   await ocultarPreco(page);
   // C146: a lista do painel marca o produto.
-  await page.goto('/painel/#produtos');
+  await page.goto('/painel/#produtos/lista');
   const linha = page.getByRole('listitem').filter({ hasText: NOME });
   await expect(linha.getByText('Preço oculto')).toBeVisible();
 

@@ -1,7 +1,7 @@
 // Painel: mudanças não salvas não se perdem sem aviso (itens G21 e G22 da revisão externa, C65).
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { diaBrasilia, entrarNoPainel } from './ajuda';
+import { diaBrasilia, entrarNoPainel, editarPelaLista } from './ajuda';
 
 /** Responde à próxima pergunta do navegador (window.confirm) e devolve o texto dela. */
 function responderPergunta(page: Page, aceitar: boolean): Promise<string> {
@@ -13,52 +13,31 @@ function responderPergunta(page: Page, aceitar: boolean): Promise<string> {
   });
 }
 
-test('G21: regra editada sem salvar e data bloqueada cadastrada: a regra editada continua na tela', async ({ page }) => {
-  await entrarNoPainel(page, '#agenda');
-  const antecedencia = page.getByLabel('Antecedência mínima (horas)');
-  const nova = (await antecedencia.inputValue()) === '7' ? '8' : '7';
-  await antecedencia.fill(nova);
-
-  const data = diaBrasilia(40);
-  await page.locator('#bl-data').fill(data);
-  await page.getByRole('button', { name: 'Bloquear' }).click();
-  try {
-    await expect(page.getByText('Data bloqueada.')).toBeVisible();
-    await expect(antecedencia).toHaveValue(nova);
-  } finally {
-    await page.request.delete(`/api/painel/agenda/datas-bloqueadas/${data}`, { data: {} });
-  }
-});
-
-test('G21: agenda com mudança não salva pergunta antes de trocar de tela; as subseções não perguntam', async ({
+test('G21: seção da agenda com mudança não salva pergunta antes de ir a outra seção ou outra tela', async ({
   page,
 }) => {
-  await entrarNoPainel(page, '#agenda');
+  await entrarNoPainel(page, '#agenda/regras');
   const antecedencia = page.getByLabel('Antecedência mínima (horas)');
   const nova = (await antecedencia.inputValue()) === '7' ? '8' : '7';
   await antecedencia.fill(nova);
 
-  // Ir a outra seção da própria Agenda é só rolar a tela: sem pergunta.
-  let perguntou = false;
-  const marcar = () => (perguntou = true);
-  page.on('dialog', marcar);
-  await page.getByRole('link', { name: 'Datas especiais' }).click();
-  await expect(page).toHaveURL(/#agenda\/especiais$/);
-  page.off('dialog', marcar);
-  expect(perguntou).toBe(false);
+  // Cada seção tem tela própria (RF88): ir a outra seção pergunta; ficando, a mudança continua.
+  const outraSecao = responderPergunta(page, false);
+  await page.locator('.sidebar').getByRole('link', { name: 'Datas especiais' }).click();
+  expect(await outraSecao).toContain('não foram salvas');
+  await expect(page).toHaveURL(/#agenda\/regras$/);
+  await expect(antecedencia).toHaveValue(nova);
 
-  // Trocar de tela pergunta; ficando, a mudança continua.
-  const pergunta = responderPergunta(page, false);
+  // Trocar de tela também pergunta.
+  const outraTela = responderPergunta(page, false);
   await page.getByRole('link', { name: 'Início' }).click();
-  expect(await pergunta).toContain('não foram salvas');
+  expect(await outraTela).toContain('não foram salvas');
   await expect(antecedencia).toHaveValue(nova);
 });
 
 test('G22: produto editado sem salvar, clique em Agenda: pergunta antes de sair', async ({ page }) => {
-  await entrarNoPainel(page, '#produtos');
-  const lista = await (await page.request.get('/api/painel/catalogo/produtos')).json();
-  const coxinha = lista.find((p: { name: string }) => p.name === 'Coxinha');
-  await page.locator(`a[href="#produto/${coxinha.id}"]`).click();
+  await entrarNoPainel(page, '#produtos/lista');
+  await editarPelaLista(page, 'Coxinha');
   const nome = page.getByLabel('Nome', { exact: true });
   await expect(nome).toHaveValue('Coxinha');
   await nome.fill('Coxinha sem salvar');
@@ -78,7 +57,7 @@ test('G22: produto editado sem salvar, clique em Agenda: pergunta antes de sair'
 });
 
 test('G22: salvar o produto volta à lista sem perguntar nada', async ({ page }) => {
-  await entrarNoPainel(page, '#produtos');
+  await entrarNoPainel(page, '#produtos/lista');
   const api = page.request;
   const lista = await (await api.get('/api/painel/catalogo/produtos')).json();
   const coxinha = lista.find((p: { name: string }) => p.name === 'Coxinha');
@@ -89,11 +68,11 @@ test('G22: salvar o produto volta à lista sem perguntar nada', async ({ page })
     void d.dismiss();
   });
   try {
-    await page.locator(`a[href="#produto/${coxinha.id}"]`).click();
+    await editarPelaLista(page, 'Coxinha');
     await page.getByLabel('Nome', { exact: true }).fill('Coxinha G22');
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Coxinha G22 salvo.')).toBeVisible();
-    await expect(page).toHaveURL(/#produtos$/);
+    await expect(page).toHaveURL(/#produtos\/lista$/);
     expect(perguntou).toBe(false);
   } finally {
     await api.put(`/api/painel/catalogo/produtos/${coxinha.id}`, { data: original });
@@ -101,7 +80,7 @@ test('G22: salvar o produto volta à lista sem perguntar nada', async ({ page })
 });
 
 test('C123: data especial sem prazo é salva com o aviso da véspera; o prazo depois da data é recusado', async ({ page }) => {
-  await entrarNoPainel(page, '#agenda/especiais');
+  await entrarNoPainel(page, '#agenda/especiais/nova');
   const data = diaBrasilia(50);
   try {
     await page.locator('#es-data').fill(data);
@@ -116,6 +95,8 @@ test('C123: data especial sem prazo é salva com o aviso da véspera; o prazo de
     await expect(page.getByText('Data especial cadastrada.')).toBeVisible();
     const item = page.locator('#agenda-especiais li').filter({ hasText: 'Data C123' });
     await expect(item).toContainText('(véspera)');
+    // O aviso fica no selo, com a explicação no "?" (RF96).
+    await expect(item).toContainText('sem prazo');
     await expect(item).toContainText('Sem prazo, qualquer produto do site');
   } finally {
     await page.request.delete(`/api/painel/agenda/datas-especiais/${data}`, { data: {} });
@@ -129,7 +110,7 @@ const PNG = Buffer.from(
 );
 
 test('foto de um sabor: durante o envio não dá para salvar, e a foto fica gravada no sabor', async ({ page }) => {
-  await entrarNoPainel(page, '#produtos');
+  await entrarNoPainel(page, '#produtos/lista');
   const api = page.request;
   const lista = await (await api.get('/api/painel/catalogo/produtos')).json();
   const torta = lista.find((p: { name: string }) => p.name === 'Torta Baixa');
@@ -140,7 +121,7 @@ test('foto de um sabor: durante o envio não dá para salvar, e a foto fica grav
     await route.continue();
   });
   try {
-    await page.locator(`a[href="#produto/${torta.id}"]`).click();
+    await editarPelaLista(page, 'Torta Baixa');
     const sabores = original.groups.find((g: { name: string }) => g.name === 'Sabor');
     const indice = sabores.options.findIndex((o: { name: string }) => o.name === 'Banoffee');
     await page.getByLabel('Foto da opção').nth(indice).setInputFiles({ name: 'banoffee.png', mimeType: 'image/png', buffer: PNG });
@@ -172,13 +153,13 @@ test('foto grande do celular é reduzida no navegador antes do envio, e passa me
     .toBuffer();
   expect(grande.length).toBeGreaterThan(10 * 1024 * 1024);
 
-  await entrarNoPainel(page, '#produtos');
+  await entrarNoPainel(page, '#produtos/lista');
   const api = page.request;
   const lista = await (await api.get('/api/painel/catalogo/produtos')).json();
   const torta = lista.find((p: { name: string }) => p.name === 'Torta Baixa');
   const original = await (await api.get(`/api/painel/catalogo/produtos/${torta.id}/cadastro`)).json();
   try {
-    await page.locator(`a[href="#produto/${torta.id}"]`).click();
+    await editarPelaLista(page, 'Torta Baixa');
     const envio = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/painel/imagens'));
     await page.getByLabel('Foto', { exact: true }).setInputFiles({ name: 'camera.png', mimeType: 'image/png', buffer: grande });
     const cabecalhos = await (await envio).allHeaders();
@@ -208,18 +189,18 @@ test('C127: editar o prazo de uma data especial sem removê-la; o modo de horár
   try {
     await page.reload();
     const [, mes, dia] = data.split('-');
-    await page.getByRole('button', { name: `Editar ${dia}/${mes}/${data.slice(0, 4)}` }).click();
+    await page.getByRole('link', { name: `Editar ${dia}/${mes}/${data.slice(0, 4)}` }).click();
     await expect(page.locator('#es-data')).toBeDisabled();
     await expect(page.locator('#es-nome')).toHaveValue('Data C127');
     await page.locator('#es-prazo').fill(novoPrazo);
-    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Data especial atualizada.')).toBeVisible();
 
     const agenda = await (await api.get('/api/painel/agenda')).json();
     const salva = agenda.specialDates.find((s: { date: string }) => s.date === data);
     expect(salva).toMatchObject({ name: 'Data C127', deadline: novoPrazo, chooseTime: true, window: { start: '08:00', end: '12:00' } });
-    // O formulário volta a cadastrar.
-    await expect(page.getByRole('button', { name: 'Cadastrar' })).toBeVisible();
+    // Salvar volta para a lista das datas especiais.
+    await expect(page).toHaveURL(/#agenda\/especiais$/);
   } finally {
     await api.delete(`/api/painel/agenda/datas-especiais/${data}`, { data: {} });
   }

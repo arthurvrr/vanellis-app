@@ -23,7 +23,7 @@ const TELAS: Entrada[] = [
   {
     title: 'Lista de produtos',
     section: 'Produtos',
-    href: '#produtos',
+    href: '#produtos/lista',
     keywords: 'disponibilidade esgotado acabou ligar desligar ordem excluir cardápio',
   },
   { title: 'Produtos sem código PDV', section: 'Produtos', href: '#produtos-sem-pdv', keywords: 'pdv código caixa' },
@@ -35,7 +35,7 @@ const TELAS: Entrada[] = [
     keywords: 'natal ceia ano novo páscoa especial período ocultar',
   },
   { title: 'Novo produto', section: 'Produtos', href: '#produto/novo', keywords: 'cadastrar criar adicionar modelo' },
-  { title: 'Preços', section: 'Produtos', href: '#precos', keywords: 'reajuste valor preço tabela pdv' },
+  { title: 'Preços', section: 'Produtos', href: '#produtos/lista', keywords: 'reajuste valor preço tabela pdv' },
   {
     title: 'Horário em vigor',
     section: 'Agenda',
@@ -60,12 +60,11 @@ const TELAS: Entrada[] = [
     href: '#agenda/especiais',
     keywords: 'natal ano novo véspera 24/12 31/12 combinar',
   },
-  { title: 'Horários lotados', section: 'Agenda', href: '#agenda/lotados', keywords: 'lotou cheio produção fechar horário' },
   {
-    title: 'Restrições de retirada',
+    title: 'Horários sem retirada',
     section: 'Agenda',
-    href: '#agenda/restricoes',
-    keywords: 'almoço a partir horário retirada',
+    href: '#agenda/sem-retirada',
+    keywords: 'lotados lotou cheio produção fechar horário restrições de retirada almoço a partir',
   },
   { title: 'Antecedência e prazo', section: 'Agenda', href: '#agenda/regras', keywords: 'horas meses antes encomenda' },
   {
@@ -77,7 +76,7 @@ const TELAS: Entrada[] = [
   {
     title: 'Contatos e localização',
     section: 'Configurações',
-    href: '#configuracoes',
+    href: '#configuracoes/contatos',
     keywords: 'whatsapp instagram telefone endereço mapa maps',
   },
   {

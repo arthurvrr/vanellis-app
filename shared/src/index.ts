@@ -15,3 +15,5 @@ export * from './texto';
 export * from './avisos';
 export * from './secoes';
 export * from './painel';
+export * from './temaPainel';
+export * from './previa';

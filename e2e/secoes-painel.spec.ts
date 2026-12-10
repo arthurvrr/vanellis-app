@@ -40,7 +40,8 @@ async function salvarProdutoNaSecao(page: Page, produto: string, secao: string) 
 
 test('C156–C158, C162–C164: o operador monta as seções, põe os produtos e exclui uma seção', async ({ page }) => {
   await page.goto('/painel/#categorias');
-  await page.getByRole('button', { name: `Seções de ${CARDAPIO}` }).click();
+  // As seções ficam na tela da categoria (RF93).
+  await page.getByRole('link', { name: `Editar ${CARDAPIO}` }).click();
   const nova = page.getByLabel(`Nova seção em ${CARDAPIO}`);
   // C156: criar em qualquer ordem e reordenar.
   for (const nome of ['Sobremesas', 'Prato principal', 'Bebidas']) {
@@ -69,14 +70,15 @@ test('C156–C158, C162–C164: o operador monta as seções, põe os produtos e
   await salvarProdutoNaSecao(page, 'Champanhe P', 'Bebidas e espumantes');
 
   // C164: a lista de produtos agrupa o cardápio por seção, na ordem do site.
-  await page.goto('/painel/#produtos');
+  await page.goto('/painel/#produtos/lista');
   const grupo = page.locator('.plist').filter({ has: page.getByRole('heading', { name: CARDAPIO, exact: true }) });
   await expect(grupo.locator('.plist__secao')).toHaveText(['Prato principal', 'Sobremesas', 'Bebidas e espumantes']);
   await expect(grupo.getByText('sem seção')).toHaveCount(0);
 
   // C163: excluir a seção pede confirmação com a contagem; o produto fica sem seção.
   await page.goto('/painel/#categorias');
-  await page.getByRole('button', { name: `Seções de ${CARDAPIO}` }).click();
+  // As seções ficam na tela da categoria (RF93).
+  await page.getByRole('link', { name: `Editar ${CARDAPIO}` }).click();
   let pergunta = '';
   page.once('dialog', (d) => {
     pergunta = d.message();
@@ -87,7 +89,7 @@ test('C156–C158, C162–C164: o operador monta as seções, põe os produtos e
   expect(pergunta).toBe(
     'Excluir a seção Bebidas e espumantes? 1 produto fica sem seção e continua no cardápio. Isso não pode ser desfeito.',
   );
-  await page.goto('/painel/#produtos');
+  await page.goto('/painel/#produtos/lista');
   await expect(grupo.getByText('1 produto sem seção')).toBeVisible();
   await expect(grupo.locator('.plist__secao')).toHaveText(['Prato principal', 'Sobremesas', 'Sem seção']);
 

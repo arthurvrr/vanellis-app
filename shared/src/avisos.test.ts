@@ -152,7 +152,7 @@ describe('montarAvisos (RF66, RN71, C142, C145)', () => {
         titulo: 'Revisão de preços vencida há 3 dias',
         detalhe: 'Conferir se os preços batem com o PDV.',
         desde: instanteBrasilia('2026-11-24T00:00'),
-        acao: { rotulo: 'Abrir preços', href: '#precos' },
+        acao: { rotulo: 'Abrir lista de produtos', href: '#produtos/lista' },
       },
       {
         chave: 'precos-ocultos',

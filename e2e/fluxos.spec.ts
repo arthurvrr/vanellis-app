@@ -10,6 +10,7 @@ import {
   escolherPrimeiroDia,
   mensagemEnviada,
   preencherCliente,
+  abrirNaLista,
 } from './ajuda';
 
 test.beforeEach(async ({ page }) => {
@@ -123,6 +124,8 @@ test('4. reajuste de preço no painel aparece no cardápio', async ({ page }) =>
     .flatMap((g: { produtos: { id: number; name: string; price: number | null }[] }) => g.produtos)
     .find((p: { name: string }) => p.name === 'Beijinho');
   try {
+    // Os preços ficam na Lista de produtos: abre o Beijinho (RF97).
+    await abrirNaLista(page, 'Beijinho');
     const campo = page.getByLabel('Preço de Beijinho');
     await campo.fill('2,35');
     await page.getByRole('button', { name: 'Salvar 1 alteração' }).click();
@@ -139,9 +142,10 @@ test('4. reajuste de preço no painel aparece no cardápio', async ({ page }) =>
 
 test('5. pedidos pausados no painel bloqueiam o envio no site', async ({ page }) => {
   await entrarNoPainel(page, '#inicio');
-  await page.getByRole('button', { name: 'Pausar pedidos' }).click();
-  await expect(page.getByRole('region', { name: 'Avisos' }).getByText('Pedidos pausados')).toBeVisible();
+  await page.getByRole('switch', { name: 'Pausar pedidos' }).check();
   try {
+    // O Início escreve o efeito embaixo do interruptor (RF95).
+    await expect(page.getByText('Pedidos pausados no site')).toBeVisible();
     await adicionar(page, 'salgados', 'Coxinha');
     await page.goto('/#dados');
     await expect(page.getByText('No momento a padaria não está recebendo novos pedidos')).toBeVisible();

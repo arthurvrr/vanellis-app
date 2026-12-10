@@ -48,9 +48,9 @@ describe('overdueText', () => {
 describe('REMINDERS', () => {
   it('cada lembrete leva para a tela da revisão, com a frequência padrão (RF36, RN35)', () => {
     expect(REMINDERS.map(({ kind, defaultDays, href }) => ({ kind, defaultDays, href }))).toEqual([
-      { kind: 'cardapio', defaultDays: 7, href: '#produtos' },
+      { kind: 'cardapio', defaultDays: 7, href: '#produtos/lista' },
       { kind: 'horario', defaultDays: 15, href: '#agenda/horario' },
-      { kind: 'precos', defaultDays: 30, href: '#precos' },
+      { kind: 'precos', defaultDays: 30, href: '#produtos/lista' },
     ]);
   });
 });

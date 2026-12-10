@@ -6,12 +6,15 @@ import {
   formatPeriods,
   specialWindowProblem,
   weekHoursProblem,
+  weekSummary,
 } from '@vanellis/shared';
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, type AgendaPainel, type Horario } from './api';
+import { Adicionar, Ajuda, Grupo, Icone, LAPIS, Linha, Remover, Voltar } from './ListaAgrupada';
 import { avisarAoSair } from './saida';
 
-// Tela Agenda do painel (RF20, RF21, RF22, RF35; cenários C24–C35).
+// Tela Agenda do painel (RF20, RF21, RF22, RF35; cenários C24–C35). Uma lista agrupada leva à
+// tela de cada seção (RF88).
 // O site do cliente já segue todas estas regras; aqui o operador as mantém.
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -45,94 +48,106 @@ function descreveRestricao(r: AgendaPainel['restrictions'][number]) {
 
 // Um dia pode ter vários períodos, como o intervalo de almoço (C67).
 type Periodo = { open: string; close: string };
-type Semana = Record<number, { aberto: boolean; periodos: Periodo[] }>;
+// Um dia sem período está fechado (RF86): não há interruptor de dia aberto.
+type Semana = Record<number, Periodo[]>;
 
 function toSemana(hours: Horario[]): Semana {
   const s: Semana = {};
   for (let wd = 0; wd < 7; wd++) {
     const ps = dayPeriods(hours, wd).map(({ open, close }) => ({ open, close }));
-    s[wd] = ps.length ? { aberto: true, periodos: ps } : { aberto: false, periodos: [{ open: '07:30', close: '19:00' }] };
+    s[wd] = ps;
   }
   return s;
 }
 const fromSemana = (s: Semana): Horario[] =>
-  ORDEM.filter((wd) => s[wd]!.aberto).flatMap((wd) => s[wd]!.periodos.map((p) => ({ weekday: wd, ...p })));
+  ORDEM.flatMap((wd) => s[wd]!.map((p) => ({ weekday: wd, ...p })));
 
 /** Problema do horário digitado, na hora, pela mesma regra do servidor (C29, C68). */
 const problemaSemana = (s: Semana) => weekHoursProblem(fromSemana(s));
 
+const minutos = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
 /**
- * Ao incluir um intervalo, divide o último período em dois: 7h30–19h vira 7h30–12h e
- * 14h–19h. Se o último período não comporta o almoço, o novo começa 1h depois dele.
+ * O período que o botão verde inclui (RF86), sempre sem se sobrepor aos que existem: no dia
+ * fechado, 7h30–19h; um período que passa do almoço vira dois (7h30–12h e 14h–18h); senão,
+ * 1h depois do último, até 23h; e, sem espaço depois, no maior intervalo livre entre eles, com
+ * 15 minutos de folga de cada lado. Sem espaço nenhum, `null`: o botão some.
  */
-function comIntervalo(periodos: Periodo[]): Periodo[] {
-  const last = periodos.at(-1)!;
+function proximoPeriodo(periodos: Periodo[]): Periodo[] | null {
+  const ps = [...periodos].sort((a, b) => a.open.localeCompare(b.open));
+  const last = ps.at(-1);
+  if (!last) return [{ open: '07:30', close: '19:00' }];
   if (last.open < '12:00' && last.close > '14:00')
-    return [...periodos.slice(0, -1), { open: last.open, close: '12:00' }, { open: '14:00', close: last.close }];
-  const [h, m] = last.close.split(':').map(Number);
-  const abre = `${String(Math.min(h! + 1, 22)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  const fecha = `${String(Math.min(h! + 3, 23)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  return [...periodos, { open: abre, close: fecha }];
+    return [...ps.slice(0, -1), { open: last.open, close: '12:00' }, { open: '14:00', close: last.close }];
+  const abre = minutos(last.close) + 60;
+  const fecha = Math.min(minutos(last.close) + 180, 23 * 60);
+  if (abre < fecha) return [...ps, { open: hhmm(abre), close: hhmm(fecha) }];
+  let melhor: { i: number; folga: number } | null = null;
+  for (let i = 1; i < ps.length; i++) {
+    const folga = minutos(ps[i]!.open) - minutos(ps[i - 1]!.close);
+    if (folga >= 60 && (!melhor || folga > melhor.folga)) melhor = { i, folga };
+  }
+  if (!melhor) return null;
+  const novo = { open: hhmm(minutos(ps[melhor.i - 1]!.close) + 15), close: hhmm(minutos(ps[melhor.i]!.open) - 15) };
+  return [...ps.slice(0, melhor.i), novo, ...ps.slice(melhor.i)];
 }
 
+/** "na Segunda", "no Sábado": o artigo do dia da semana. */
+const noDia = (wd: number) => `${wd === 0 || wd === 6 ? 'no' : 'na'} ${DIAS[wd]}`;
+
+/** Botão de incluir (RF86): só o círculo verde com mais, como nas listas do iPhone. */
+/**
+ * Horário de cada dia (RF86): os períodos em grade, dois por linha (um no celular), cada um com o
+ * botão vermelho de remover, e o botão verde que inclui mais um. Sem período, o dia está fechado.
+ */
 function EditorSemana({ value, onChange }: { value: Semana; onChange: (s: Semana) => void }) {
   return (
     <div className="week" role="group" aria-label="Horário de cada dia">
       {ORDEM.map((wd) => {
-        const d = value[wd]!;
-        const set = (patch: Partial<typeof d>) => onChange({ ...value, [wd]: { ...d, ...patch } });
+        const periodos = value[wd]!;
+        const set = (ps: Periodo[]) => onChange({ ...value, [wd]: ps });
         const setPeriodo = (i: number, patch: Partial<Periodo>) =>
-          set({ periodos: d.periodos.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
+          set(periodos.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+        // O verde fica logo depois do último período, ou ao lado de "Fechado"; some no 4º período.
+        const proximo = periodos.length < 4 ? proximoPeriodo(periodos) : null;
+        const adicionar = proximo && (
+          <Adicionar rotulo={`Adicionar horário ${noDia(wd)}`} titulo="Adicionar horário" onClick={() => set(proximo)} />
+        );
         return (
-          <div key={wd} className={d.aberto ? 'week__row' : 'week__row week__row--off'}>
-            <label className="week__day">
-              <input type="checkbox" checked={d.aberto} onChange={(e) => set({ aberto: e.target.checked })} />
-              {DIAS[wd]}
-            </label>
-            {d.aberto ? (
-              <span className="week__periods">
-                {d.periodos.map((p, i) => (
-                  <span key={i} className="week__times">
-                    {i > 0 && <span className="week__e">e</span>}
-                    <input
-                      type="time"
-                      aria-label={`${DIAS[wd]}, período ${i + 1}: abre`}
-                      value={p.open}
-                      onChange={(e) => setPeriodo(i, { open: e.target.value })}
-                    />
-                    <span>às</span>
-                    <input
-                      type="time"
-                      aria-label={`${DIAS[wd]}, período ${i + 1}: fecha`}
-                      value={p.close}
-                      onChange={(e) => setPeriodo(i, { close: e.target.value })}
-                    />
-                    {d.periodos.length > 1 && (
-                      <button
-                        type="button"
-                        className="icon-btn week__remove"
-                        aria-label={`Remover o período ${i + 1} de ${DIAS[wd]}`}
-                        title="Remover período"
-                        onClick={() => set({ periodos: d.periodos.filter((_, j) => j !== i) })}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-                {d.periodos.length < 4 && (
-                  <button
-                    type="button"
-                    className="link week__add"
-                    onClick={() => set({ periodos: comIntervalo(d.periodos) })}
-                  >
-                    + intervalo
-                  </button>
-                )}
-              </span>
-            ) : (
-              <span className="week__closed">Fechado</span>
-            )}
+          <div key={wd} className="week__row" role="group" aria-label={DIAS[wd]}>
+            <span className="week__day">{DIAS[wd]}</span>
+            <div className="week__periods">
+              {periodos.length === 0 && (
+                <div className="week__times">
+                  <span className="week__closed">Fechado</span>
+                  {adicionar}
+                </div>
+              )}
+              {periodos.map((p, i) => (
+                <div key={i} className="week__times">
+                  <input
+                    type="time"
+                    aria-label={`${DIAS[wd]}, período ${i + 1}: abre`}
+                    value={p.open}
+                    onChange={(e) => setPeriodo(i, { open: e.target.value })}
+                  />
+                  <span>às</span>
+                  <input
+                    type="time"
+                    aria-label={`${DIAS[wd]}, período ${i + 1}: fecha`}
+                    value={p.close}
+                    onChange={(e) => setPeriodo(i, { close: e.target.value })}
+                  />
+                  <Remover
+                    acao="Remover"
+                    rotulo={`o horário ${i + 1} de ${DIAS[wd]}`}
+                    onClick={() => set(periodos.filter((_, j) => j !== i))}
+                  />
+                  {i === periodos.length - 1 && adicionar}
+                </div>
+              ))}
+            </div>
           </div>
         );
       })}
@@ -151,13 +166,37 @@ function ProblemaSemana({ semana }: { semana: Semana }) {
 
 // ---------- blocos ----------
 
-function Bloco({ id, titulo, ajuda, children }: { id: string; titulo: string; ajuda?: string; children: ReactNode }) {
-  // O id permite chegar ao bloco pela barra lateral ('#agenda/especiais').
+function Bloco({
+  id,
+  titulo,
+  ajuda,
+  dica,
+  acao,
+  children,
+}: {
+  id: string;
+  titulo: string;
+  ajuda?: string;
+  /** Explicação no "?" ao lado do título, em vez do texto no cartão (RF96). */
+  dica?: string;
+  /** Ação no cabeçalho, como "+ Nova data especial" (RF96). */
+  acao?: ReactNode;
+  children: ReactNode;
+}) {
+  // Cada seção tem tela própria (RF88): o título é o da tela, e o conteúdo fica num cartão.
   return (
-    <section id={`agenda-${id}`} className="card-form agenda__block">
-      <h3>{titulo}</h3>
-      {ajuda && <p className="field__help">{ajuda}</p>}
-      {children}
+    <section id={`agenda-${id}`} className="agenda__secao" aria-labelledby={`agenda-${id}-titulo`}>
+      <div className="agenda__cabeca">
+        <div className="check-ajuda">
+          <h2 id={`agenda-${id}-titulo`}>{titulo}</h2>
+          {dica && <Ajuda sobre={titulo}>{dica}</Ajuda>}
+        </div>
+        {acao}
+      </div>
+      <div className="card-form agenda__block">
+        {ajuda && <p className="field__help">{ajuda}</p>}
+        {children}
+      </div>
     </section>
   );
 }
@@ -166,34 +205,34 @@ function Lista({ vazia, children }: { vazia: string; children: ReactNode[] }) {
   return children.length ? <ul className="agenda__list">{children}</ul> : <p className="agenda__empty">{vazia}</p>;
 }
 
+/**
+ * Uma linha das listas da Agenda (RF96): o conteúdo e, à direita, o lápis que abre a tela do item
+ * (`editarHref`) ou o ícone vermelho que remove (`onAcao`, com o nome da ação no leitor de tela).
+ */
 function Item({
   children,
   acao,
   onAcao,
-  onEditar,
+  editarHref,
   rotulo,
 }: {
   children: ReactNode;
-  acao: string;
-  onAcao: () => void;
-  /** Botão "Editar", antes da ação principal (RF63). */
-  onEditar?: () => void;
-  /** Nome do item para os botões no leitor de tela ("Editar 24/12"). */
-  rotulo?: string;
+  acao?: string;
+  onAcao?: () => void;
+  editarHref?: string;
+  /** Nome do item para os botões no leitor de tela ("Editar 24/12/2026"). */
+  rotulo: string;
 }) {
   return (
     <li>
-      <span>{children}</span>
-      <span className="agenda__acoes">
-        {onEditar && (
-          <button type="button" className="link" onClick={onEditar} aria-label={rotulo ? `Editar ${rotulo}` : undefined}>
-            Editar
-          </button>
-        )}
-        <button type="button" className="link" onClick={onAcao} aria-label={rotulo ? `${acao} ${rotulo}` : undefined}>
-          {acao}
-        </button>
-      </span>
+      <span className="agenda__item">{children}</span>
+      {editarHref ? (
+        <a className="prow__editar" href={editarHref} aria-label={`Editar ${rotulo}`} title="Editar">
+          <Icone d={LAPIS} />
+        </a>
+      ) : (
+        acao && onAcao && <Remover acao={acao} rotulo={rotulo} onClick={onAcao} />
+      )}
     </li>
   );
 }
@@ -202,6 +241,7 @@ function Item({
 // Cada seção guarda o próprio formulário (G21): gravar uma seção não apaga o que está digitado
 // nas outras. A tela só junta os avisos de "não salvo" para perguntar antes de sair (C65).
 
+type Msg = { ok: boolean; text: string } | null;
 type Muda = (method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown, ok: string) => Promise<boolean>;
 type Marcar = (secao: string, sujo: boolean) => void;
 
@@ -266,7 +306,7 @@ function HorarioEmVigor({ agenda, muda, ocupado, marcar }: SecaoProps) {
       titulo="Horário em vigor"
       ajuda={
         c
-          ? `Vale ${periodo(c.validFrom, c.validUntil)}. Mudar aqui vale a partir de agora. A retirada vai até 30 minutos antes de fechar.`
+          ? `O horário comercial da loja em cada dia da semana. A retirada de encomendas segue este horário: vai até 30 minutos antes de fechar, menos os horários sem retirada. Vale ${periodo(c.validFrom, c.validUntil)}; mudar aqui vale a partir de agora.`
           : 'Nenhum horário cadastrado: o site não oferece dias de retirada.'
       }
     >
@@ -281,51 +321,72 @@ function HorarioEmVigor({ agenda, muda, ocupado, marcar }: SecaoProps) {
   );
 }
 
-/** 2. Mudanças programadas (C26–C28). */
-function ProximasMudancas({ agenda, muda, ocupado, marcar }: SecaoProps) {
-  const [programando, setProgramando] = useState(false);
-  const [mudanca, setMudanca] = useState({ validFrom: '', validUntil: '', semana: toSemana([]) });
-  const [semanaInicial, setSemanaInicial] = useState('');
-  usePendente(
-    marcar,
-    'mudancas',
-    programando && (mudanca.validFrom !== '' || mudanca.validUntil !== '' || JSON.stringify(mudanca.semana) !== semanaInicial),
-  );
-
-  const abrir = () => {
-    const semana = toSemana(agenda.current?.hours ?? []);
-    setMudanca({ validFrom: '', validUntil: '', semana });
-    setSemanaInicial(JSON.stringify(semana));
-    setProgramando(true);
-  };
-  const salvar = async (e: FormEvent) => {
-    e.preventDefault();
-    const ok = await muda(
-      'POST',
-      '/mudancas',
-      { validFrom: mudanca.validFrom, validUntil: mudanca.validUntil || null, hours: fromSemana(mudanca.semana) },
-      'Mudança programada.',
-    );
-    if (ok) setProgramando(false);
-  };
-
+/** 2. Mudanças programadas (C26–C28): a lista, com "+ Nova mudança" levando à tela própria (RF99). */
+function ProximasMudancas({ agenda, muda }: SecaoProps) {
   return (
     <Bloco
       id="mudancas"
       titulo="Próximas mudanças"
-      ajuda="Um horário novo a partir de uma data. Com data de fim, o horário normal volta sozinho depois."
+      dica="Um horário novo a partir de uma data. Com data de fim, o horário normal volta sozinho depois."
+      acao={
+        <a className="add toolbar__new" href="#agenda/mudancas/nova">
+          + Nova mudança
+        </a>
+      }
     >
       <Lista vazia="Nenhuma mudança programada.">
         {agenda.upcoming.map((s) => (
-          <Item key={s.id} acao="Remover" onAcao={() => void muda('DELETE', `/mudancas/${s.id}`, {}, 'Mudança removida.')}>
+          <Item
+            key={s.id}
+            acao="Remover a mudança"
+            rotulo={periodo(s.validFrom, s.validUntil)}
+            onAcao={() => void muda('DELETE', `/mudancas/${s.id}`, {}, 'Mudança removida.')}
+          >
             <strong>{periodo(s.validFrom, s.validUntil)}</strong>
             <br />
             <small>{resumoSemana(s.hours)}</small>
           </Item>
         ))}
       </Lista>
-      {programando ? (
-        <form className="agenda__form" onSubmit={salvar}>
+    </Bloco>
+  );
+}
+
+/**
+ * A tela de uma mudança nova (RF99; C208): datas, a semana (começa com o horário em vigor) e, no
+ * fim, Programar e Cancelar. Uma mudança programada não se edita: remove e programa outra.
+ */
+function EditorMudanca({
+  agenda,
+  muda,
+  ocupado,
+  marcar,
+  navegar,
+}: SecaoProps & { navegar: (hash: string, aviso: Msg) => void }) {
+  const [inicial] = useState(() => ({ validFrom: '', validUntil: '', semana: toSemana(agenda.current?.hours ?? []) }));
+  const [mudanca, setMudanca] = useState(inicial);
+  usePendente(marcar, 'mudancas', JSON.stringify(mudanca) !== JSON.stringify(inicial));
+
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    const ok = await muda(
+      'POST',
+      '/mudancas',
+      { validFrom: mudanca.validFrom, validUntil: mudanca.validUntil || null, hours: fromSemana(mudanca.semana) },
+      '',
+    );
+    if (!ok) return;
+    // Gravado: nada a perder. Desliga o aviso antes de trocar de tela (a troca é imediata).
+    marcar('mudancas', false);
+    avisarAoSair(null);
+    navegar('#agenda/mudancas', { ok: true, text: 'Mudança programada.' });
+  };
+
+  return (
+    <section className="agenda__secao" id="agenda-mudancas" aria-labelledby="mudanca-titulo">
+      <h2 id="mudanca-titulo">Nova mudança</h2>
+      <form onSubmit={salvar}>
+        <div className="card-form agenda__block">
           <div className="agenda__inline">
             <div className="field">
               <label htmlFor="mud-inicio">Começa em</label>
@@ -339,7 +400,12 @@ function ProximasMudancas({ agenda, muda, ocupado, marcar }: SecaoProps) {
               />
             </div>
             <div className="field">
-              <label htmlFor="mud-fim">Termina em (opcional)</label>
+              <div className="check-ajuda">
+                <label htmlFor="mud-fim">Termina em (opcional)</label>
+                <Ajuda sobre="Termina em (opcional)">
+                  Depois desta data, o horário em vigor volta sozinho. Sem data de fim, a mudança fica valendo.
+                </Ajuda>
+              </div>
               <input
                 id="mud-fim"
                 type="date"
@@ -349,23 +415,24 @@ function ProximasMudancas({ agenda, muda, ocupado, marcar }: SecaoProps) {
               />
             </div>
           </div>
-          <EditorSemana value={mudanca.semana} onChange={(s) => setMudanca({ ...mudanca, semana: s })} />
+          <EditorSemana value={mudanca.semana} onChange={(semana) => setMudanca({ ...mudanca, semana })} />
           <ProblemaSemana semana={mudanca.semana} />
-          <div className="agenda__actions">
-            <button type="button" className="link" onClick={() => setProgramando(false)}>
-              Cancelar
-            </button>
-            <button type="submit" className="add" disabled={ocupado || problemaSemana(mudanca.semana) !== null}>
-              Programar mudança
-            </button>
-          </div>
-        </form>
-      ) : (
-        <button type="button" className="switch__btn agenda__open" onClick={abrir}>
-          Programar mudança
-        </button>
-      )}
-    </Bloco>
+        </div>
+
+        <div className="editor__acoes-fim">
+          <button
+            type="submit"
+            className="add editor__salvar"
+            disabled={ocupado || problemaSemana(mudanca.semana) !== null}
+          >
+            Programar
+          </button>
+          <button type="button" className="linha-acao" onClick={() => (window.location.hash = '#agenda/mudancas')}>
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
 
@@ -381,6 +448,7 @@ function DatasBloqueadas({ agenda, muda, ocupado, marcar }: SecaoProps) {
           <Item
             key={b.date}
             acao="Desbloquear"
+            rotulo={br(b.date)}
             onAcao={() => void muda('DELETE', `/datas-bloqueadas/${b.date}`, {}, 'Data desbloqueada.')}
           >
             <strong>{br(b.date)}</strong>
@@ -425,33 +493,78 @@ function DatasBloqueadas({ agenda, muda, ocupado, marcar }: SecaoProps) {
   );
 }
 
-/** Datas especiais (C31), com prazo de encomenda opcional (RF55, RF61; C116, C117, C123, C125). */
-function DatasEspeciais({ agenda, muda, ocupado, marcar }: SecaoProps) {
-  const vazio = { date: '', name: '', deadline: '', chooseTime: false, start: '', end: '' };
-  const [especial, setEspecial] = useState(vazio);
-  // Editando uma data já cadastrada (RF63, C127): o dia não muda; `inicial` é como ela estava.
-  const [editando, setEditando] = useState<string | null>(null);
-  const [inicial, setInicial] = useState(vazio);
+/** "Horário a combinar." ou "O cliente escolhe o horário, das 8h às 12h." */
+function horarioDaData(s: AgendaPainel['specialDates'][number]): string {
+  if (!s.chooseTime) return 'horário a combinar';
+  return s.window ? `o cliente escolhe o horário, das ${hora(s.window.start)} às ${hora(s.window.end)}` : 'o cliente escolhe o horário';
+}
+
+/**
+ * Datas especiais (C31; RF55, RF61, RF96): uma linha por data, com o resumo, o selo de aviso e o
+ * lápis que abre a tela da data. O cadastro e a edição ficam nessa tela (EditorDataEspecial).
+ */
+function DatasEspeciais({ agenda }: SecaoProps) {
+  const bloqueadas = new Set(agenda.blockedDates.map((b) => b.date));
+  return (
+    <Bloco
+      id="especiais"
+      titulo="Datas especiais"
+      dica="O cliente escolhe só o dia; a padaria combina o horário pelo WhatsApp (ex: vésperas de Natal e Ano Novo). Nessa data vale o prazo de encomenda, não a antecedência de cada produto."
+      acao={
+        <a className="add toolbar__new" href="#agenda/especiais/nova">
+          + Nova data especial
+        </a>
+      }
+    >
+      <Lista vazia="Nenhuma data especial.">
+        {agenda.specialDates.map((s) => (
+          <Item key={s.date} rotulo={br(s.date)} editarHref={`#agenda/especiais/${s.date}`}>
+            <span>
+              <strong>{br(s.date)}</strong> · {s.name}
+            </span>
+            <small className="agenda__resumo">
+              {bloqueadas.has(s.date) ? 'Bloqueada em Datas sem retirada: fora do site até desbloquear. ' : ''}
+              {s.closing} · {horarioDaData(s)}
+            </small>
+            {s.warnings.length > 0 && (
+              <span className="check-ajuda agenda__selo">
+                <span className="tag tag--warn">{s.deadline ? 'atenção' : 'sem prazo'}</span>
+                <Ajuda sobre={`Aviso de ${br(s.date)}`}>{s.warnings.join(' ')}</Ajuda>
+              </span>
+            )}
+          </Item>
+        ))}
+      </Lista>
+    </Bloco>
+  );
+}
+
+/**
+ * A tela de uma data especial (RF63, RF96; C123, C125, C127): data, nome, prazo, horário e, no fim,
+ * Salvar ou Cadastrar, Cancelar e Remover data especial. `data` null = nova.
+ */
+function EditorDataEspecial({
+  agenda,
+  muda,
+  ocupado,
+  marcar,
+  data,
+  navegar,
+}: SecaoProps & { data: string | null; navegar: (hash: string, aviso: Msg) => void }) {
+  const salva = data ? agenda.specialDates.find((s) => s.date === data) : undefined;
+  const inicial = {
+    date: salva?.date ?? '',
+    name: salva?.name ?? '',
+    deadline: salva?.deadline ?? '',
+    chooseTime: salva?.chooseTime ?? false,
+    start: salva?.window?.start ?? '',
+    end: salva?.window?.end ?? '',
+  };
+  const [especial, setEspecial] = useState(inicial);
   usePendente(marcar, 'especiais', JSON.stringify(especial) !== JSON.stringify(inicial));
-  const limpar = () => {
-    setEspecial(vazio);
-    setInicial(vazio);
-    setEditando(null);
-  };
-  const editar = (s: AgendaPainel['specialDates'][number]) => {
-    const dados = {
-      date: s.date,
-      name: s.name,
-      deadline: s.deadline ?? '',
-      chooseTime: s.chooseTime,
-      start: s.window?.start ?? '',
-      end: s.window?.end ?? '',
-    };
-    setEspecial(dados);
-    setInicial(dados);
-    setEditando(s.date);
-    document.getElementById('es-nome')?.focus();
-  };
+
+  if (data && !salva) return <p className="status">Data especial não encontrada.</p>;
+
   // O prazo fica sempre antes da própria data (C125); o servidor confere o mesmo.
   const prazoInvalido = especial.deadline !== '' && especial.date !== '' && especial.deadline >= especial.date;
   // Intervalo próprio (RF57): opcional, mas com os dois horários e o fim depois do início.
@@ -461,239 +574,177 @@ function DatasEspeciais({ agenda, muda, ocupado, marcar }: SecaoProps) {
     : especial.start === '' || especial.end === ''
       ? 'Preencha o início e o fim do intervalo, ou deixe os dois em branco'
       : specialWindowProblem({ start: especial.start, end: especial.end });
-  const bloqueadas = new Set(agenda.blockedDates.map((b) => b.date));
+
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    const ok = await muda(
+      'POST',
+      '/datas-especiais',
+      {
+        date: especial.date,
+        name: especial.name,
+        deadline: especial.deadline || null,
+        chooseTime: especial.chooseTime,
+        window: usaIntervalo ? { start: especial.start, end: especial.end } : null,
+      },
+      '',
+    );
+    if (!ok) return;
+    // Gravado: nada a perder. Desliga o aviso antes de trocar de tela (a troca é imediata).
+    marcar('especiais', false);
+    avisarAoSair(null);
+    navegar('#agenda/especiais', { ok: true, text: salva ? 'Data especial atualizada.' : 'Data especial cadastrada.' });
+  };
+
+  const remover = async () => {
+    if (!salva || !window.confirm(`Remover a data especial ${br(salva.date)}? Isso não pode ser desfeito.`)) return;
+    if (await muda('DELETE', `/datas-especiais/${salva.date}`, {}, '')) {
+      marcar('especiais', false);
+      avisarAoSair(null);
+      navegar('#agenda/especiais', { ok: true, text: 'Data especial removida.' });
+    }
+  };
 
   return (
-    <Bloco
-      id="especiais"
-      titulo="Datas especiais"
-      ajuda="O cliente escolhe só o dia; a padaria combina o horário pelo WhatsApp (ex: vésperas de Natal e Ano Novo). Nessa data vale o prazo de encomenda, não a antecedência de cada produto."
-    >
-      <Lista vazia="Nenhuma data especial.">
-        {agenda.specialDates.map((s) => (
-          <Item
-            key={s.date}
-            acao="Remover"
-            rotulo={br(s.date)}
-            onEditar={() => editar(s)}
-            onAcao={() => {
-              if (editando === s.date) limpar();
-              void muda('DELETE', `/datas-especiais/${s.date}`, {}, 'Data especial removida.');
-            }}
+    <section className="agenda__secao" id="agenda-especiais" aria-labelledby="data-especial-titulo">
+      <h2 id="data-especial-titulo">{salva ? `${br(salva.date)} · ${salva.name}` : 'Nova data especial'}</h2>
+      <form onSubmit={salvar}>
+        <div className="card-form agenda__block">
+          <div className="agenda__inline">
+            <div className="field">
+              <label htmlFor="es-data">Data</label>
+              <input
+                id="es-data"
+                type="date"
+                required
+                min={agenda.today}
+                disabled={salva !== undefined}
+                value={especial.date}
+                onChange={(e) => setEspecial({ ...especial, date: e.target.value })}
+              />
+            </div>
+            <div className="field agenda__grow">
+              <label htmlFor="es-nome">Nome</label>
+              <input
+                id="es-nome"
+                required
+                maxLength={60}
+                placeholder="Ex: Véspera de Natal"
+                value={especial.name}
+                onChange={(e) => setEspecial({ ...especial, name: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <div className="check-ajuda">
+                <label htmlFor="es-prazo">Encomendas até (opcional)</label>
+                <Ajuda sobre="Encomendas até (opcional)">
+                  O prazo vai até o fechamento da loja nesse dia. Sem prazo, as encomendas vão até a véspera.
+                </Ajuda>
+              </div>
+              <input
+                id="es-prazo"
+                type="date"
+                max={especial.date ? addDays(especial.date, -1) : undefined}
+                value={especial.deadline}
+                onChange={(e) => setEspecial({ ...especial, deadline: e.target.value })}
+              />
+            </div>
+          </div>
+          {salva && <p className="field__help">Para mudar o dia, remova esta data e cadastre outra.</p>}
+          {prazoInvalido && (
+            <p className="field__error" role="alert">
+              O prazo precisa ser antes da própria data
+            </p>
+          )}
+
+          <div className="check-ajuda agenda__rotulo">
+            <span>Horário de retirada</span>
+            <Ajuda sobre="Horário de retirada">
+              A combinar: o cliente escolhe só o dia e a padaria combina o horário pelo WhatsApp. O cliente escolhe: com
+              intervalo, valem só os horários dele, sem as restrições gerais de retirada; sem intervalo, vale o
+              funcionamento normal do dia, com as restrições.
+            </Ajuda>
+          </div>
+          <div className="segmentado" role="group" aria-label="Horário na data especial">
+            <button
+              type="button"
+              aria-pressed={!especial.chooseTime}
+              onClick={() => setEspecial({ ...especial, chooseTime: false })}
+            >
+              A combinar
+            </button>
+            <button
+              type="button"
+              aria-pressed={especial.chooseTime}
+              onClick={() => setEspecial({ ...especial, chooseTime: true })}
+            >
+              Cliente escolhe
+            </button>
+          </div>
+          {especial.chooseTime && (
+            <div className="agenda__inline">
+              <div className="field">
+                <label htmlFor="es-de">Das (opcional)</label>
+                <input
+                  id="es-de"
+                  type="time"
+                  value={especial.start}
+                  onChange={(e) => setEspecial({ ...especial, start: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="es-ate">Às (opcional)</label>
+                <input
+                  id="es-ate"
+                  type="time"
+                  value={especial.end}
+                  onChange={(e) => setEspecial({ ...especial, end: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+          {intervaloProblema && (
+            <p className="field__error" role="alert">
+              {intervaloProblema}
+            </p>
+          )}
+        </div>
+
+        <div className="editor__acoes-fim">
+          <button
+            type="submit"
+            className="add editor__salvar"
+            disabled={ocupado || prazoInvalido || intervaloProblema !== null}
           >
-            <strong>{br(s.date)}</strong> · {s.name}
-            <br />
-            <small>
-              {bloqueadas.has(s.date) ? 'Bloqueada em Datas sem retirada: fora do site até desbloquear. ' : ''}
-              {s.closing}.{' '}
-              {!s.chooseTime
-                ? 'Horário a combinar.'
-                : s.window
-                  ? `O cliente escolhe o horário, das ${hora(s.window.start)} às ${hora(s.window.end)}.`
-                  : 'O cliente escolhe o horário, no funcionamento normal do dia.'}
-            </small>
-            {s.warnings.map((w) => (
-              <small key={w} className="agenda__aviso">
-                {w}
-              </small>
-            ))}
-          </Item>
-        ))}
-      </Lista>
-      <form
-        className="agenda__inline agenda__form"
-        onSubmit={(e) =>
-          incluir(
-            muda,
-            e,
-            '/datas-especiais',
-            {
-              date: especial.date,
-              name: especial.name,
-              deadline: especial.deadline || null,
-              chooseTime: especial.chooseTime,
-              window: usaIntervalo ? { start: especial.start, end: especial.end } : null,
-            },
-            editando ? 'Data especial atualizada.' : 'Data especial cadastrada.',
-            limpar,
-          )
-        }
-      >
-        <div className="field">
-          <label htmlFor="es-data">{editando ? 'Data (para outro dia, remova e cadastre)' : 'Data'}</label>
-          <input
-            id="es-data"
-            type="date"
-            required
-            min={agenda.today}
-            disabled={editando !== null}
-            value={especial.date}
-            onChange={(e) => setEspecial({ ...especial, date: e.target.value })}
-          />
-        </div>
-        <div className="field agenda__grow">
-          <label htmlFor="es-nome">Nome</label>
-          <input
-            id="es-nome"
-            required
-            maxLength={60}
-            placeholder="Ex: Véspera de Natal"
-            value={especial.name}
-            onChange={(e) => setEspecial({ ...especial, name: e.target.value })}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="es-prazo">Encomendas até (opcional)</label>
-          <input
-            id="es-prazo"
-            type="date"
-            max={especial.date ? addDays(especial.date, -1) : undefined}
-            aria-describedby="es-prazo-ajuda"
-            value={especial.deadline}
-            onChange={(e) => setEspecial({ ...especial, deadline: e.target.value })}
-          />
-        </div>
-        <div className="radios especial__modo" role="radiogroup" aria-label="Horário na data especial">
-          <label className={!especial.chooseTime ? 'radio radio--on' : 'radio'}>
-            <input
-              type="radio"
-              name="es-modo"
-              checked={!especial.chooseTime}
-              onChange={() => setEspecial({ ...especial, chooseTime: false })}
-            />
-            Horário a combinar com a padaria
-          </label>
-          <label className={especial.chooseTime ? 'radio radio--on' : 'radio'}>
-            <input
-              type="radio"
-              name="es-modo"
-              checked={especial.chooseTime}
-              onChange={() => setEspecial({ ...especial, chooseTime: true })}
-            />
-            O cliente escolhe o horário
-          </label>
-        </div>
-        {especial.chooseTime && (
-          <>
-            <div className="field">
-              <label htmlFor="es-de">Das (opcional)</label>
-              <input
-                id="es-de"
-                type="time"
-                value={especial.start}
-                onChange={(e) => setEspecial({ ...especial, start: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="es-ate">Às (opcional)</label>
-              <input
-                id="es-ate"
-                type="time"
-                value={especial.end}
-                onChange={(e) => setEspecial({ ...especial, end: e.target.value })}
-              />
-            </div>
-          </>
-        )}
-        {editando && (
-          <button type="button" className="link agenda__btn" onClick={limpar}>
+            {salva ? 'Salvar' : 'Cadastrar'}
+          </button>
+          <button type="button" className="linha-acao" onClick={() => (window.location.hash = '#agenda/especiais')}>
             Cancelar
           </button>
-        )}
-        <button type="submit" className="add agenda__btn" disabled={ocupado || prazoInvalido || intervaloProblema !== null}>
-          {editando ? 'Salvar alterações' : 'Cadastrar'}
-        </button>
+          {salva && (
+            <button type="button" className="linha-acao linha-acao--perigo" onClick={() => void remover()}>
+              Remover data especial
+            </button>
+          )}
+        </div>
       </form>
-      {especial.chooseTime && (
-        <p className="field__help">
-          Com intervalo, valem só os horários dele, sem as restrições gerais de retirada. Sem intervalo, vale o
-          funcionamento normal do dia, com as restrições.
-        </p>
-      )}
-      {intervaloProblema && (
-        <p className="field__error" role="alert">
-          {intervaloProblema}
-        </p>
-      )}
-      <p id="es-prazo-ajuda" className="field__help">
-        O prazo vai até o fechamento da loja nesse dia. Sem prazo, as encomendas vão até a véspera.
-      </p>
-      {prazoInvalido && (
-        <p className="field__error" role="alert">
-          O prazo precisa ser antes da própria data
-        </p>
-      )}
-    </Bloco>
+    </section>
   );
 }
 
-/** Horários fechados por lotação num dia (C32). */
-function HorariosLotados({ agenda, muda, ocupado, marcar }: SecaoProps) {
-  const [fechado, setFechado] = useState({ date: '', start: '09:00', end: '11:00' });
-  usePendente(marcar, 'lotados', fechado.date !== '');
-
-  return (
-    <Bloco
-      id="lotados"
-      titulo="Horários fechados por lotação"
-      ajuda="Fecha um período só naquele dia, quando a produção lota. Reabra quando quiser."
-    >
-      <Lista vazia="Nenhum horário fechado.">
-        {agenda.closedPeriods.map((p) => (
-          <Item key={p.id} acao="Reabrir" onAcao={() => void muda('DELETE', `/horarios-fechados/${p.id}`, {}, 'Horário reaberto.')}>
-            <strong>{br(p.date)}</strong> · das {hora(p.start)} às {hora(p.end)}
-          </Item>
-        ))}
-      </Lista>
-      <form
-        className="agenda__inline agenda__form"
-        onSubmit={(e) => incluir(muda, e, '/horarios-fechados', fechado, 'Horário fechado.', () => setFechado({ ...fechado, date: '' }))}
-      >
-        <div className="field">
-          <label htmlFor="fe-data">Data</label>
-          <input
-            id="fe-data"
-            type="date"
-            required
-            min={agenda.today}
-            value={fechado.date}
-            onChange={(e) => setFechado({ ...fechado, date: e.target.value })}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="fe-de">Das</label>
-          <input
-            id="fe-de"
-            type="time"
-            required
-            value={fechado.start}
-            onChange={(e) => setFechado({ ...fechado, start: e.target.value })}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="fe-ate">Às</label>
-          <input
-            id="fe-ate"
-            type="time"
-            required
-            value={fechado.end}
-            onChange={(e) => setFechado({ ...fechado, end: e.target.value })}
-          />
-        </div>
-        <button type="submit" className="add agenda__btn" disabled={ocupado}>
-          Fechar
-        </button>
-      </form>
-    </Bloco>
-  );
-}
-
-/** 4. Restrições de retirada (C34). */
-function Restricoes({ agenda, muda, ocupado, marcar }: SecaoProps) {
+/** Botão de remover uma linha (RF84): círculo vermelho com traço, como nas listas do iPhone. */
+/**
+ * Horários sem retirada (RF84; C32, C34, C191): num bloco só, as restrições de toda semana e os
+ * horários fechados por lotação num dia. Só a tela junta os dois; banco, API e regras continuam
+ * separados, e o cliente segue lendo "lotados" quando o bloqueio é de uma data.
+ */
+function HorariosSemRetirada({ agenda, muda, ocupado, marcar }: SecaoProps) {
+  const [quando, setQuando] = useState<'semana' | 'dia'>('semana');
   const [restricao, setRestricao] = useState({ weekday: 'todos', tipo: 'apartir', start: '12:00', end: '14:00', label: '' });
-  usePendente(marcar, 'restricoes', restricao.label !== '');
+  const [fechado, setFechado] = useState({ date: '', start: '09:00', end: '11:00' });
+  usePendente(marcar, 'sem-retirada', restricao.label !== '' || fechado.date !== '');
 
-  const salvar = (e: FormEvent) =>
+  const criarRegra = (e: FormEvent) =>
     incluir(
       muda,
       e,
@@ -704,74 +755,165 @@ function Restricoes({ agenda, muda, ocupado, marcar }: SecaoProps) {
         end: restricao.tipo === 'apartir' ? restricao.start : restricao.end,
         label: restricao.label || null,
       },
-      'Restrição criada.',
+      'Regra criada.',
       () => setRestricao({ ...restricao, label: '' }),
     );
+  const fecharHorario = (e: FormEvent) =>
+    incluir(muda, e, '/horarios-fechados', fechado, 'Horário fechado.', () => setFechado({ ...fechado, date: '' }));
 
+  const vazio = agenda.restrictions.length === 0 && agenda.closedPeriods.length === 0;
   return (
-    <Bloco id="restricoes" titulo="Restrições de retirada" ajuda="Horários em que a loja está aberta, mas não entrega encomendas.">
-      <Lista vazia="Nenhuma restrição.">
-        {agenda.restrictions.map((r) => (
-          <Item key={r.id} acao="Remover" onAcao={() => void muda('DELETE', `/restricoes/${r.id}`, {}, 'Restrição removida.')}>
-            {descreveRestricao(r)}
-          </Item>
-        ))}
-      </Lista>
-      <form className="agenda__inline agenda__form" onSubmit={salvar}>
-        <div className="field">
-          <label htmlFor="re-dia">Dia</label>
-          <select id="re-dia" value={restricao.weekday} onChange={(e) => setRestricao({ ...restricao, weekday: e.target.value })}>
-            <option value="todos">Todos os dias</option>
-            {ORDEM.map((wd) => (
-              <option key={wd} value={wd}>
-                {DIAS[wd]}
-              </option>
+    <Bloco
+      id="sem-retirada"
+      titulo="Horários sem retirada"
+      ajuda="Horários em que a loja está aberta, mas não entrega encomendas: toda semana ou só num dia, quando a produção lota."
+    >
+      {vazio && <p className="agenda__empty">Nenhum horário sem retirada.</p>}
+      {agenda.restrictions.length > 0 && (
+        <>
+          <p className="agenda__grupo" id="sem-retirada-semana">
+            Toda semana
+          </p>
+          <ul className="agenda__list" aria-labelledby="sem-retirada-semana">
+            {agenda.restrictions.map((r) => (
+              <li key={r.id}>
+                <span>{descreveRestricao(r)}</span>
+                <Remover
+                  acao="Remover"
+                  rotulo={descreveRestricao(r)}
+                  onClick={() => void muda('DELETE', `/restricoes/${r.id}`, {}, 'Regra removida.')}
+                />
+              </li>
             ))}
-          </select>
+          </ul>
+        </>
+      )}
+      {agenda.closedPeriods.length > 0 && (
+        <>
+          <p className="agenda__grupo" id="sem-retirada-dia">
+            Num dia
+          </p>
+          <ul className="agenda__list" aria-labelledby="sem-retirada-dia">
+            {agenda.closedPeriods.map((p) => (
+              <li key={p.id}>
+                <span>
+                  <strong>{br(p.date)}</strong> · das {hora(p.start)} às {hora(p.end)} <small>· lotado</small>
+                </span>
+                <Remover
+                  acao="Reabrir"
+                  rotulo={`${br(p.date)} das ${hora(p.start)} às ${hora(p.end)}`}
+                  onClick={() => void muda('DELETE', `/horarios-fechados/${p.id}`, {}, 'Horário reaberto.')}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <div className="agenda__form">
+        <div className="segmentado" role="group" aria-label="Quando vale">
+          <button type="button" aria-pressed={quando === 'semana'} onClick={() => setQuando('semana')}>
+            Toda semana
+          </button>
+          <button type="button" aria-pressed={quando === 'dia'} onClick={() => setQuando('dia')}>
+            Num dia
+          </button>
         </div>
-        <div className="field">
-          <label htmlFor="re-tipo">Regra</label>
-          <select id="re-tipo" value={restricao.tipo} onChange={(e) => setRestricao({ ...restricao, tipo: e.target.value })}>
-            <option value="apartir">Retirada só a partir de</option>
-            <option value="intervalo">Sem retirada das</option>
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="re-ini">{restricao.tipo === 'apartir' ? 'Horário' : 'Das'}</label>
-          <input
-            id="re-ini"
-            type="time"
-            required
-            value={restricao.start}
-            onChange={(e) => setRestricao({ ...restricao, start: e.target.value })}
-          />
-        </div>
-        {restricao.tipo === 'intervalo' && (
-          <div className="field">
-            <label htmlFor="re-fim">Às</label>
-            <input
-              id="re-fim"
-              type="time"
-              required
-              value={restricao.end}
-              onChange={(e) => setRestricao({ ...restricao, end: e.target.value })}
-            />
-          </div>
+        {quando === 'semana' ? (
+          <form className="agenda__inline" onSubmit={criarRegra}>
+            <div className="field">
+              <label htmlFor="re-dia">Dia</label>
+              <select id="re-dia" value={restricao.weekday} onChange={(e) => setRestricao({ ...restricao, weekday: e.target.value })}>
+                <option value="todos">Todos os dias</option>
+                {ORDEM.map((wd) => (
+                  <option key={wd} value={wd}>
+                    {DIAS[wd]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="re-tipo">Regra</label>
+              <select id="re-tipo" value={restricao.tipo} onChange={(e) => setRestricao({ ...restricao, tipo: e.target.value })}>
+                <option value="apartir">Retirada só a partir de</option>
+                <option value="intervalo">Sem retirada das</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="re-ini">{restricao.tipo === 'apartir' ? 'Horário' : 'Das'}</label>
+              <input
+                id="re-ini"
+                type="time"
+                required
+                value={restricao.start}
+                onChange={(e) => setRestricao({ ...restricao, start: e.target.value })}
+              />
+            </div>
+            {restricao.tipo === 'intervalo' && (
+              <div className="field">
+                <label htmlFor="re-fim">Às</label>
+                <input
+                  id="re-fim"
+                  type="time"
+                  required
+                  value={restricao.end}
+                  onChange={(e) => setRestricao({ ...restricao, end: e.target.value })}
+                />
+              </div>
+            )}
+            <div className="field agenda__grow">
+              <label htmlFor="re-nome">Descrição (opcional)</label>
+              <input
+                id="re-nome"
+                maxLength={60}
+                placeholder="Ex: almoço da produção"
+                value={restricao.label}
+                onChange={(e) => setRestricao({ ...restricao, label: e.target.value })}
+              />
+            </div>
+            <button type="submit" className="add agenda__btn" disabled={ocupado}>
+              Criar
+            </button>
+          </form>
+        ) : (
+          <form className="agenda__inline" onSubmit={fecharHorario}>
+            <div className="field">
+              <label htmlFor="fe-data">Data</label>
+              <input
+                id="fe-data"
+                type="date"
+                required
+                min={agenda.today}
+                value={fechado.date}
+                onChange={(e) => setFechado({ ...fechado, date: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="fe-de">Das</label>
+              <input
+                id="fe-de"
+                type="time"
+                required
+                value={fechado.start}
+                onChange={(e) => setFechado({ ...fechado, start: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="fe-ate">Às</label>
+              <input
+                id="fe-ate"
+                type="time"
+                required
+                value={fechado.end}
+                onChange={(e) => setFechado({ ...fechado, end: e.target.value })}
+              />
+            </div>
+            <button type="submit" className="add agenda__btn" disabled={ocupado}>
+              Fechar horário
+            </button>
+          </form>
         )}
-        <div className="field agenda__grow">
-          <label htmlFor="re-nome">Descrição (opcional)</label>
-          <input
-            id="re-nome"
-            maxLength={60}
-            placeholder="Ex: almoço da produção"
-            value={restricao.label}
-            onChange={(e) => setRestricao({ ...restricao, label: e.target.value })}
-          />
-        </div>
-        <button type="submit" className="add agenda__btn" disabled={ocupado}>
-          Criar
-        </button>
-      </form>
+      </div>
     </Bloco>
   );
 }
@@ -797,7 +939,11 @@ function Regras({ agenda, muda, ocupado, marcar }: SecaoProps) {
   };
 
   return (
-    <Bloco id="regras" titulo="Antecedência e prazo">
+    <Bloco
+      id="regras"
+      titulo="Antecedência e prazo"
+      ajuda="A antecedência própria de um produto vale no lugar desta, para mais (ex: bolos de 48h) ou para menos (ex: salgados de 2h)."
+    >
       <form className="agenda__inline" onSubmit={salvar}>
         <div className="field">
           <label htmlFor="rg-ant">Antecedência mínima (horas)</label>
@@ -827,10 +973,6 @@ function Regras({ agenda, muda, ocupado, marcar }: SecaoProps) {
           Salvar
         </button>
       </form>
-      <p className="field__help">
-        A antecedência própria de um produto vale no lugar desta, para mais (ex: bolos de 48h) ou para menos (ex: salgados
-        de 2h).
-      </p>
     </Bloco>
   );
 }
@@ -865,7 +1007,7 @@ function TeleEntrega({ agenda, muda, ocupado, marcar }: SecaoProps) {
     >
       <form onSubmit={salvar}>
         <label className="check entrega__toggle">
-          <input type="checkbox" checked={d.enabled} onChange={(e) => entrega.set({ ...d, enabled: e.target.checked })} />
+          <input type="checkbox" role="switch" className="interruptor" checked={d.enabled} onChange={(e) => entrega.set({ ...d, enabled: e.target.checked })} />
           Oferecer tele-entrega no site
         </label>
         {d.enabled && (
@@ -946,14 +1088,104 @@ function TeleEntrega({ agenda, muda, ocupado, marcar }: SecaoProps) {
 
 // ---------- tela ----------
 
+// ---------- lista da Agenda (RF88) ----------
+
+/** "24/12, 31/12", ou a quantidade quando são muitas. */
+function resumoDatas(datas: string[]): string {
+  if (!datas.length) return 'Nenhuma';
+  if (datas.length > 3) return `${datas.length} datas`;
+  return datas.map((d) => br(d).slice(0, 5)).join(', ');
+}
+
+const SECOES = {
+  horario: {
+    nome: 'Horário em vigor',
+    icone: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    Tela: HorarioEmVigor,
+    resumo: (a: AgendaPainel) => (a.current ? weekSummary(a.current.hours) || 'Fechado todos os dias' : 'Não cadastrado'),
+  },
+  mudancas: {
+    nome: 'Próximas mudanças',
+    icone: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v4M10 15h4',
+    Tela: ProximasMudancas,
+    resumo: (a: AgendaPainel) =>
+      a.upcoming.length
+        ? `a partir de ${br(a.upcoming[0]!.validFrom)}${a.upcoming.length > 1 ? ` e mais ${a.upcoming.length - 1}` : ''}`
+        : 'Nenhuma',
+  },
+  bloqueadas: {
+    nome: 'Datas sem retirada',
+    icone: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M10 13l4 4M14 13l-4 4',
+    Tela: DatasBloqueadas,
+    resumo: (a: AgendaPainel) => resumoDatas(a.blockedDates.map((d) => d.date)),
+  },
+  especiais: {
+    nome: 'Datas especiais',
+    icone: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z',
+    Tela: DatasEspeciais,
+    resumo: (a: AgendaPainel) => resumoDatas(a.specialDates.map((d) => d.date)),
+  },
+  'sem-retirada': {
+    nome: 'Horários sem retirada',
+    icone: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12',
+    Tela: HorariosSemRetirada,
+    resumo: (a: AgendaPainel) => {
+      const n = a.restrictions.length + a.closedPeriods.length;
+      return n ? `${n} ${n === 1 ? 'horário' : 'horários'}` : 'Nenhum';
+    },
+  },
+  regras: {
+    nome: 'Antecedência e prazo',
+    icone: 'M7 3h10M7 21h10M8 3v4l4 5 4-5V3M8 21v-4l4-5 4 5v4',
+    Tela: Regras,
+    resumo: (a: AgendaPainel) =>
+      `${a.config.minLeadHours}h · ${a.config.windowMonths} ${a.config.windowMonths === 1 ? 'mês' : 'meses'}`,
+  },
+  entrega: {
+    nome: 'Tele-entrega',
+    icone: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    Tela: TeleEntrega,
+    resumo: (a: AgendaPainel) =>
+      !a.delivery.enabled
+        ? 'Desligada'
+        : a.delivery.allDays
+          ? 'Todos os dias'
+          : `${a.delivery.dates.length} ${a.delivery.dates.length === 1 ? 'data' : 'datas'}`,
+  },
+};
+type SecaoAgenda = keyof typeof SECOES;
+
+function secaoDoEndereco(): SecaoAgenda | null {
+  const s = window.location.hash.match(/^#agenda\/([\w-]+)(\/[\w-]+)?$/)?.[1];
+  return s !== undefined && s in SECOES ? (s as SecaoAgenda) : null;
+}
+
+/** '#agenda/mudancas/nova' = programar uma mudança na tela própria (RF99). */
+const mudancaNovaNoEndereco = () => window.location.hash === '#agenda/mudancas/nova';
+
+/** '#agenda/especiais/2026-12-24' = editar essa data; 'nova' = cadastrar; null = a lista (RF96). */
+function dataEspecialDoEndereco(): string | null {
+  return window.location.hash.match(/^#agenda\/especiais\/(nova|\d{4}-\d{2}-\d{2})$/)?.[1] ?? null;
+}
+
 export function Agenda({ onAuthError }: { onAuthError: (e: unknown) => boolean }) {
   const [agenda, setAgenda] = useState<AgendaPainel | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [pendentes, setPendentes] = useState<Record<string, boolean>>({});
+  const [secao, setSecao] = useState(secaoDoEndereco);
+  const [dataEspecial, setDataEspecial] = useState(dataEspecialDoEndereco);
+  const [mudancaNova, setMudancaNova] = useState(mudancaNovaNoEndereco);
+  // Aviso para a tela de destino (ex.: "Data especial cadastrada." na lista): trocar de tela limpa o
+  // aviso anterior, e este entra depois da troca.
+  const avisoDaTroca = useRef<Msg>(null);
+  const navegar = useCallback((hash: string, aviso: Msg) => {
+    avisoDaTroca.current = aviso;
+    window.location.hash = hash;
+  }, []);
 
   const marcar = useCallback<Marcar>(
-    (secao, sujo) => setPendentes((p) => (Boolean(p[secao]) === sujo ? p : { ...p, [secao]: sujo })),
+    (parte, sujo) => setPendentes((p) => (Boolean(p[parte]) === sujo ? p : { ...p, [parte]: sujo })),
     [],
   );
 
@@ -971,19 +1203,19 @@ export function Agenda({ onAuthError }: { onAuthError: (e: unknown) => boolean }
       .catch((e: unknown) => onAuthError(e) || setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }));
   }, [onAuthError]);
 
-  // Subseção pela barra lateral: '#agenda/especiais' rola até o bloco.
-  const carregada = agenda !== null;
+  // A barra lateral, a busca e as linhas da lista levam à tela da seção (RF88).
   useEffect(() => {
-    if (!carregada) return;
     const ir = () => {
-      const m = window.location.hash.match(/^#agenda\/(\w+)$/);
-      if (m) document.getElementById(`agenda-${m[1]}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      else if (window.location.hash === '#agenda') window.scrollTo({ top: 0, behavior: 'smooth' });
+      setSecao(secaoDoEndereco());
+      setDataEspecial(dataEspecialDoEndereco());
+      setMudancaNova(mudancaNovaNoEndereco());
+      setMsg(avisoDaTroca.current);
+      avisoDaTroca.current = null;
+      window.scrollTo({ top: 0 });
     };
-    ir();
     window.addEventListener('hashchange', ir);
     return () => window.removeEventListener('hashchange', ir);
-  }, [carregada]);
+  }, []);
 
   /** Envia uma mudança; em sucesso atualiza a tela e mostra `ok`. Devolve se deu certo. */
   const muda = useCallback<Muda>(
@@ -1006,23 +1238,65 @@ export function Agenda({ onAuthError }: { onAuthError: (e: unknown) => boolean }
 
   if (!agenda) return <p className="status">{msg?.text ?? 'Carregando…'}</p>;
 
-  const secao = { agenda, muda, ocupado, marcar };
+  const props = { agenda, muda, ocupado, marcar };
+  const aviso = msg?.text && (
+    <p className={msg.ok ? 'form-ok agenda__msg' : 'field__error agenda__msg'} role={msg.ok ? 'status' : 'alert'}>
+      {msg.text}
+    </p>
+  );
+
+  if (secao === 'especiais' && dataEspecial) {
+    return (
+      <div className="painel__page agenda">
+        <Voltar href="#agenda/especiais" para="Datas especiais" />
+        {aviso}
+        <EditorDataEspecial
+          key={dataEspecial}
+          {...props}
+          data={dataEspecial === 'nova' ? null : dataEspecial}
+          navegar={navegar}
+        />
+      </div>
+    );
+  }
+
+  if (secao === 'mudancas' && mudancaNova) {
+    return (
+      <div className="painel__page agenda">
+        <Voltar href="#agenda/mudancas" para="Próximas mudanças" />
+        {aviso}
+        <EditorMudanca {...props} navegar={navegar} />
+      </div>
+    );
+  }
+
+  if (secao) {
+    const Secao = SECOES[secao].Tela;
+    return (
+      <div className="painel__page agenda">
+        <Voltar href="#agenda" para="Agenda" />
+        {aviso}
+        <Secao {...props} />
+      </div>
+    );
+  }
+
+  const linha = (id: SecaoAgenda) => (
+    <Linha key={id} href={`#agenda/${id}`} icone={SECOES[id].icone} nome={SECOES[id].nome} valor={SECOES[id].resumo(agenda)} />
+  );
   return (
     <section className="painel__page agenda" aria-labelledby="agenda-title">
       <h2 id="agenda-title">Agenda de retirada</h2>
-      {msg && (
-        <p className={msg.ok ? 'form-ok agenda__msg' : 'field__error agenda__msg'} role={msg.ok ? 'status' : 'alert'}>
-          {msg.text}
-        </p>
-      )}
-      <HorarioEmVigor {...secao} />
-      <ProximasMudancas {...secao} />
-      <DatasBloqueadas {...secao} />
-      <DatasEspeciais {...secao} />
-      <HorariosLotados {...secao} />
-      <Restricoes {...secao} />
-      <Regras {...secao} />
-      <TeleEntrega {...secao} />
+      {aviso}
+      <Grupo id="funcionamento" titulo="Funcionamento">
+        {(['horario', 'mudancas'] as const).map(linha)}
+      </Grupo>
+      <Grupo id="datas" titulo="Datas">
+        {(['bloqueadas', 'especiais'] as const).map(linha)}
+      </Grupo>
+      <Grupo id="retirada" titulo="Retirada">
+        {(['sem-retirada', 'regras', 'entrega'] as const).map(linha)}
+      </Grupo>
     </section>
   );
 }
