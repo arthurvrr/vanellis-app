@@ -5,6 +5,9 @@
 @import '../components/galeria.css';
 
 html {
+  /* Os pontinhos da galeria (galeria.css) usam o branco e o preto fixos do site, de cores.css. */
+  --branco-rgb: 255 255 255;
+  --preto-rgb: 0 0 0;
   font-family: var(--p-fonte);
   color: var(--p-texto);
   background: transparent;

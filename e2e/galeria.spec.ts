@@ -74,6 +74,10 @@ test('C236: no computador, os pontinhos trocam a foto, esmaecendo; com reduzir m
     await expect(detalhe.locator('.galeria__marcadores img')).toHaveCount(0);
     const ponto = (await marcadores(detalhe).first().boundingBox())!;
     expect(ponto.width).toBeLessThanOrEqual(32);
+    // Os pontinhos ficam sobre a parte de baixo da foto, não embaixo dela.
+    const foto = (await fotoGrande(detalhe).boundingBox())!;
+    expect(ponto.y).toBeGreaterThan(foto.y + foto.height / 2);
+    expect(ponto.y + ponto.height).toBeLessThanOrEqual(foto.y + foto.height);
     await expect(marcadores(detalhe).first()).toHaveAttribute('aria-current', 'true');
 
     await detalhe.getByRole('button', { name: 'Foto 3 de 3' }).click();
@@ -96,7 +100,7 @@ test.describe('no celular', () => {
   // Celular com toque.
   test.use({ viewport: devices['Pixel 7'].viewport, hasTouch: true, isMobile: true });
 
-  test('C237: pontinhos embaixo da foto; deslizar troca a foto', async ({ page }) => {
+  test('C237: pontinhos sobre a foto; deslizar troca a foto', async ({ page }) => {
     await comGaleria(page, 3, async ({ produto }) => {
       const detalhe = await abrirDetalhe(page);
       await expect(marcadores(detalhe)).toHaveCount(3);

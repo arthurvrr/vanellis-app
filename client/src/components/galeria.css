@@ -23,13 +23,24 @@
   }
 }
 
-/* Um pontinho por foto, no computador e no celular; o da foto à mostra fica cheio. */
+/* Um pontinho por foto, no computador e no celular, sobre a parte de baixo da própria foto; o da
+   foto à mostra fica cheio. Brancos com sombra, para aparecer sobre foto clara ou escura (cores fixas de cores.css; a
+   prévia do painel define as mesmas em previa.css). */
+.galeria {
+  position: relative;
+}
 .galeria__marcadores {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.35rem;
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 0.15rem;
-  padding: 0.35rem 0.75rem 0;
+  padding: 0 0.75rem;
+  /* Fora dos pontinhos, o toque e o deslize chegam à foto. */
+  pointer-events: none;
 }
 .galeria__marcador {
   /* Área de toque confortável em volta do pontinho. */
@@ -40,26 +51,27 @@
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
   cursor: pointer;
+  pointer-events: auto;
 }
 .galeria__marcador::before {
   content: '';
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: currentColor;
-  opacity: 0.3;
+  background: rgb(var(--branco-rgb));
+  box-shadow: 0 0 3px rgb(var(--preto-rgb) / 0.45);
+  opacity: 0.55;
   transition: opacity 0.15s;
 }
 .galeria__marcador:hover::before {
-  opacity: 0.6;
+  opacity: 0.8;
 }
 .galeria__marcador[aria-current='true']::before {
   opacity: 1;
 }
 .galeria__marcador:focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid rgb(var(--branco-rgb));
   outline-offset: -2px;
   border-radius: 50%;
 }
