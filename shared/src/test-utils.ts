@@ -50,6 +50,7 @@ export const category = (c: Partial<CategoryDTO> & Pick<CategoryDTO, 'id' | 'nam
   slug: c.name.toLowerCase(),
   description: null,
   coverImageUrl: null,
+  openingImageUrl: null,
   special: null,
   ...c,
 });

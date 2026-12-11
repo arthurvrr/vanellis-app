@@ -27,6 +27,8 @@ export const category = pgTable('category', {
   description: varchar('description', { length: 160 }),
   /** Foto de capa do cartão da entrada; sem capa, vale a do primeiro produto (RF52). */
   coverImageUrl: varchar('cover_image_url', { length: 255 }),
+  /** Foto larga no topo da aba (RF102); sem ela, vale a capa (RN98). */
+  openingImageUrl: varchar('opening_image_url', { length: 255 }),
   position: integer('position').notNull().default(0),
   /**
    * Cardápio especial (RF16–RF19, RN16–RN19): aparece no site a partir de `visibleFrom`, se não

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapsLink, visibleCategories, type CategoryDTO } from './catalogo';
+import { fotoDeAbertura, mapsLink, visibleCategories, type CategoryDTO } from './catalogo';
 import { category, product } from './test-utils';
 
 const cat = (id: number, slug: string): CategoryDTO => category({ id, name: slug, slug });
@@ -43,5 +43,36 @@ describe('mapsLink (RF34)', () => {
   it('sem link nem endereço, não há pin', () => {
     expect(mapsLink({ mapsUrl: null, address: null })).toBeNull();
     expect(mapsLink({ mapsUrl: '', address: '' })).toBeNull();
+  });
+});
+
+describe('foto de abertura da aba (RF102, RN98; C241, C242)', () => {
+  const salgados = (c: Partial<CategoryDTO> = {}) => category({ id: 1, name: 'Salgados', ...c });
+  const catalogo = (c: CategoryDTO, produtos = [product({ id: 1, imageUrl: null }), product({ id: 2, imageUrl: '/p2.jpg' })]) => ({
+    categorias: [c],
+    produtos,
+  });
+
+  it('vale a foto de abertura do cardápio', () => {
+    const c = salgados({ openingImageUrl: '/abertura.jpg', coverImageUrl: '/capa.jpg' });
+    expect(fotoDeAbertura(catalogo(c), c)).toBe('/abertura.jpg');
+  });
+
+  it('sem abertura, a capa', () => {
+    const c = salgados({ coverImageUrl: '/capa.jpg' });
+    expect(fotoDeAbertura(catalogo(c), c)).toBe('/capa.jpg');
+  });
+
+  it('sem capa, a do primeiro produto que tiver foto, na ordem do cardápio', () => {
+    const c = salgados({ productIds: [2, 1] });
+    const produtos = [product({ id: 1, imageUrl: '/p1.jpg' }), product({ id: 2, imageUrl: '/p2.jpg' })];
+    expect(fotoDeAbertura(catalogo(c, produtos), c)).toBe('/p2.jpg');
+    expect(fotoDeAbertura(catalogo(salgados()), salgados())).toBe('/p2.jpg');
+  });
+
+  it('sem nenhuma foto, nenhuma', () => {
+    const c = salgados();
+    expect(fotoDeAbertura(catalogo(c, [product({ id: 1, imageUrl: null })]), c)).toBeNull();
+    expect(fotoDeAbertura(catalogo(c, []), c)).toBeNull();
   });
 });

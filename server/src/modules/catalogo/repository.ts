@@ -115,6 +115,7 @@ export async function getCatalogo(db: DB, now: string): Promise<CatalogoDTO> {
       slug: c.slug,
       description: c.description,
       coverImageUrl: c.coverImageUrl,
+      openingImageUrl: c.openingImageUrl,
       special: c.special ? especiais.get(c.id)!.public : null,
     }));
   const shown = new Set(categorias.map((c) => c.id));

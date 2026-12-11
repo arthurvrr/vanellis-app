@@ -1,0 +1,1 @@
+ALTER TABLE "category" ADD COLUMN "opening_image_url" varchar(255);

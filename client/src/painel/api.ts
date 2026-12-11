@@ -42,6 +42,8 @@ export type CategoriaForm = {
   name: string;
   description: string | null;
   coverImageUrl: string | null;
+  /** Foto larga no topo da aba (RF102); `null` = vale a capa. */
+  openingImageUrl: string | null;
   /** Início e datas do cardápio especial; `null` = regular. O fim vem do prazo das datas (RF60). */
   special: Omit<SpecialMenu, 'hidden'> | null;
 };

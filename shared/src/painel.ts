@@ -38,6 +38,8 @@ export interface CategoriaPainelDTO {
   slug: string;
   description: string | null;
   coverImageUrl: string | null;
+  /** Foto larga no topo da aba (RF102); `null` = vale a capa. */
+  openingImageUrl: string | null;
   productCount: number;
   /** Os produtos do cardápio, na ordem dele (RF64). */
   productIds: number[];

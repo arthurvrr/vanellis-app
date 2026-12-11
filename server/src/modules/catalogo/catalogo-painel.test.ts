@@ -162,6 +162,40 @@ describe('Categorias', () => {
     expect(await app.db.select().from(storedImage)).toEqual([]);
   });
 
+  it('C244: foto de abertura separada da capa; trocar ou tirar apaga a antiga, se nada mais a usa', async () => {
+    const enviar = async () => (await op('POST', '/api/painel/imagens', await foto(), { 'content-type': 'image/png' })).body.url as string;
+    const [capa, abertura, outra] = [await enviar(), await enviar(), await enviar()];
+    const doSite = async () => (await site()).categorias.find((c: { id: number }) => c.id === doces);
+    const guardadas = async () => (await app.db.select().from(storedImage)).length;
+
+    await op('PUT', `/api/painel/catalogo/categorias/${doces}`, { coverImageUrl: capa, openingImageUrl: abertura });
+    expect(await doSite()).toMatchObject({ coverImageUrl: capa, openingImageUrl: abertura });
+    const doPainel = (await op('GET', '/api/painel/catalogo/categorias')).body.find((c: { id: number }) => c.id === doces);
+    expect(doPainel).toMatchObject({ coverImageUrl: capa, openingImageUrl: abertura });
+
+    // Mudar só a capa não mexe na abertura.
+    await op('PUT', `/api/painel/catalogo/categorias/${doces}`, { name: 'Doces' });
+    expect((await doSite()).openingImageUrl).toBe(abertura);
+
+    // Trocar a abertura apaga a antiga.
+    await op('PUT', `/api/painel/catalogo/categorias/${doces}`, { openingImageUrl: outra });
+    expect(await guardadas()).toBe(2);
+    // A mesma foto como capa e abertura: tirar a abertura não apaga a capa.
+    await op('PUT', `/api/painel/catalogo/categorias/${doces}`, { openingImageUrl: capa });
+    expect(await guardadas()).toBe(1);
+    await op('PUT', `/api/painel/catalogo/categorias/${doces}`, { openingImageUrl: null });
+    expect((await doSite()).openingImageUrl).toBeNull();
+    expect(await guardadas()).toBe(1);
+
+    // Excluir o cardápio apaga a abertura dele.
+    const nova = await enviar();
+    await op('POST', '/api/painel/catalogo/categorias', { name: 'Bolos', openingImageUrl: nova });
+    const bolos = (await op('GET', '/api/painel/catalogo/categorias')).body.find((c: { name: string }) => c.name === 'Bolos');
+    expect(bolos.openingImageUrl).toBe(nova);
+    expect((await op('DELETE', `/api/painel/catalogo/categorias/${bolos.id}`, {})).status).toBe(200);
+    expect(await guardadas()).toBe(1);
+  });
+
   it('G08: recusa foto com dimensões enormes, antes de ocupar a memória', async () => {
     const enorme = await sharp({ create: { width: 8000, height: 8000, channels: 3, background: { r: 255, g: 255, b: 255 } } })
       .png()

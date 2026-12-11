@@ -15,6 +15,8 @@ export interface CategoryDTO {
   description: string | null;
   /** Foto de capa do cartão da entrada; `null` = foto do primeiro produto. */
   coverImageUrl: string | null;
+  /** Foto larga no topo da aba (RF102); `null` = vale a capa (RN98). */
+  openingImageUrl: string | null;
   /** Cardápio especial visível hoje (RF02, RN19); `null` = categoria regular. */
   special: PublicSpecialMenu | null;
   /** Os produtos do cardápio, na ordem dele (RF64); ausente = a ordem do catálogo. */
@@ -141,6 +143,22 @@ export function visibleCategories(catalogo: Pick<CatalogoDTO, 'categorias' | 'pr
  * Produtos de um cardápio (RF64), na ordem dele (`productIds`, quando vem); sem ela, na ordem do
  * catálogo. Um produto pode estar em mais de um cardápio.
  */
+/**
+ * Foto de abertura da aba (RF102, RN98): a do cardápio; sem ela, a capa; sem capa, a do primeiro
+ * produto com foto, na ordem do cardápio; sem nenhuma, `null` (a aba abre sem foto).
+ */
+export function fotoDeAbertura(
+  catalogo: Pick<CatalogoDTO, 'categorias' | 'produtos'>,
+  categoria: Pick<CategoryDTO, 'id' | 'coverImageUrl' | 'openingImageUrl'>,
+): string | null {
+  return (
+    categoria.openingImageUrl ??
+    categoria.coverImageUrl ??
+    productsOf(catalogo, categoria.id).find((p) => p.imageUrl)?.imageUrl ??
+    null
+  );
+}
+
 export function productsOf(catalogo: Pick<CatalogoDTO, 'categorias' | 'produtos'>, categoryId: number): ProductDTO[] {
   const doCardapio = catalogo.produtos.filter((p) => p.categoryIds.includes(categoryId));
   const ordem = catalogo.categorias.find((c) => c.id === categoryId)?.productIds;

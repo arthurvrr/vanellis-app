@@ -582,13 +582,21 @@ type Filtro = number | 'todas' | 'sem';
 
 // ---------- categorias ----------
 
-/** Capa da categoria (RF52): o mesmo envio de foto do cadastro de produto (G25), com a explicação. */
-function FotoCapa({
+/**
+ * Foto da categoria: a capa (RF52) ou a abertura da aba (RF102). O mesmo envio de foto do cadastro
+ * de produto (G25), com o nome, a explicação no "?" e o rótulo do envio.
+ */
+function FotoDaCategoria({
+  nome,
+  ajuda,
   value,
   onChange,
   erro,
   onBusy,
 }: {
+  /** Ex.: "Foto de capa"; vira o rótulo do envio e o "Sobre: …" da ajuda. */
+  nome: string;
+  ajuda: string;
   value: string | null;
   onChange: (url: string | null) => void;
   erro: (e: unknown) => void;
@@ -597,10 +605,10 @@ function FotoCapa({
   return (
     <div className="field capa">
       <div className="check-ajuda">
-        <span className="capa__label">Foto de capa (opcional)</span>
-        <Ajuda sobre="Foto de capa">Sem capa, o cartão da entrada usa a foto do primeiro produto.</Ajuda>
+        <span className="capa__label">{nome} (opcional)</span>
+        <Ajuda sobre={nome}>{ajuda}</Ajuda>
       </div>
-      <FotoUpload value={value} onChange={onChange} onError={erro} onBusy={onBusy} label="Foto de capa" />
+      <FotoUpload value={value} onChange={onChange} onError={erro} onBusy={onBusy} label={nome} />
     </div>
   );
 }
@@ -610,6 +618,7 @@ const vazio = {
   name: '',
   description: '',
   coverImageUrl: null as string | null,
+  openingImageUrl: null as string | null,
   /** Cardápio especial ligado e sua configuração (RF16–RF19). */
   especial: false,
   special: { visibleFrom: '', pickupDates: [] } as Especial,
@@ -844,6 +853,7 @@ function EditorCategoria({
             name: categoria.name,
             description: categoria.description ?? '',
             coverImageUrl: categoria.coverImageUrl,
+            openingImageUrl: categoria.openingImageUrl,
             especial: categoria.special !== null,
             special: categoria.special
               ? { visibleFrom: categoria.special.visibleFrom, pickupDates: categoria.special.pickupDates }
@@ -854,6 +864,8 @@ function EditorCategoria({
   );
   const [form, setForm] = useState(inicial);
   const [enviandoCapa, setEnviandoCapa] = useState(false);
+  const [enviandoAbertura, setEnviandoAbertura] = useState(false);
+  const enviando = enviandoCapa || enviandoAbertura;
   const dirty = JSON.stringify(form) !== JSON.stringify(inicial);
 
   // Mudança não salva pergunta antes de sair, como no editor de produto (G22).
@@ -868,6 +880,7 @@ function EditorCategoria({
       name: form.name,
       description: form.description || null,
       coverImageUrl: form.coverImageUrl,
+      openingImageUrl: form.openingImageUrl,
       special: form.especial ? form.special : null,
     };
     const ok = await act(
@@ -931,11 +944,21 @@ function EditorCategoria({
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
           </div>
-          <FotoCapa
+          <FotoDaCategoria
+            nome="Foto de capa"
+            ajuda="Sem capa, o cartão da entrada usa a foto do primeiro produto."
             value={form.coverImageUrl}
             onChange={(url) => setForm((f) => ({ ...f, coverImageUrl: url }))}
             erro={erro}
             onBusy={setEnviandoCapa}
+          />
+          <FotoDaCategoria
+            nome="Foto de abertura"
+            ajuda="Foto larga no topo da aba, no site. Sem ela, a aba usa a foto de capa."
+            value={form.openingImageUrl}
+            onChange={(url) => setForm((f) => ({ ...f, openingImageUrl: url }))}
+            erro={erro}
+            onBusy={setEnviandoAbertura}
           />
           <div className="check-ajuda">
             <label className="check">
@@ -996,8 +1019,8 @@ function EditorCategoria({
 
         <div className="editor__acoes-fim">
           {/* Salvar antes de a capa chegar gravaria a categoria sem ela. */}
-          <button type="submit" className="add editor__salvar" disabled={problemaEspecial !== null || enviandoCapa}>
-            {enviandoCapa ? 'Enviando foto…' : categoria ? 'Salvar' : 'Criar categoria'}
+          <button type="submit" className="add editor__salvar" disabled={problemaEspecial !== null || enviando}>
+            {enviando ? 'Enviando foto…' : categoria ? 'Salvar' : 'Criar categoria'}
           </button>
           <button type="button" className="linha-acao" onClick={() => (window.location.hash = '#categorias')}>
             Cancelar
