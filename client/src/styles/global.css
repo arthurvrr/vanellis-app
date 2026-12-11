@@ -357,6 +357,71 @@ body {
   margin: 0 auto;
   padding: 1rem;
 }
+/* Indicador de etapas do pedido (RF104; C249–C251): uma linha só, também no celular. A atual
+   em destaque; as feitas com ✓ e, antes do envio, tocáveis para voltar. */
+.etapas {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.etapas__item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+.etapas__item + .etapas__item::before {
+  content: '';
+  width: 1.25rem;
+  height: 1px;
+  margin-right: 0.25rem;
+  background: var(--borda);
+}
+.etapas__marca {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  border: 1px solid var(--borda);
+  font-size: 0.75rem;
+}
+.etapas__item--atual {
+  color: var(--destaque-forte);
+  font-weight: bold;
+}
+.etapas__item--atual .etapas__marca {
+  border-color: var(--destaque);
+  background: var(--destaque);
+  color: var(--branco);
+}
+.etapas__item--feita {
+  color: var(--texto);
+}
+.etapas__item--feita .etapas__marca {
+  border-color: var(--destaque);
+  color: var(--destaque);
+}
+.etapas__voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.etapas__voltar:hover .etapas__nome {
+  text-decoration: underline;
+}
 .cart__top h2 {
   margin: 0.5rem 0 1rem;
 }

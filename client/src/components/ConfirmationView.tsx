@@ -1,4 +1,5 @@
 import { useCheckoutDraft } from '../lib/checkoutDraft';
+import { EtapasDoPedido } from './EtapasDoPedido';
 
 // Tela 4 do cliente: Confirmação (RF09). Mostra o pedido enviado enquanto a página estiver
 // aberta; ao fechar, o resumo não volta, porque o site não guarda pedidos (RN03, RN50).
@@ -18,6 +19,8 @@ export function ConfirmationView({ onMenu }: { onMenu: () => void }) {
 
   return (
     <section className="cart confirmation" aria-labelledby="confirmation-title">
+      {/* O pedido já foi para o WhatsApp: as etapas ficam marcadas, sem voltar (C250). */}
+      <EtapasDoPedido atual="Envio" />
       <h2 id="confirmation-title">Pedido pronto para envio</h2>
       <p className="confirmation__code">
         Código do pedido <strong>{sent.code}</strong>
