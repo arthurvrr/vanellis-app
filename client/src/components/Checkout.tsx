@@ -30,7 +30,7 @@ import {
   type ProductDTO,
   type PublicSettingsDTO,
 } from '@vanellis/shared';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchConfiguracoes, fetchDisponibilidade } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { useCheckoutDraft, type AddressTouched, type Modo, type Pickup, type Touched } from '../lib/checkoutDraft';
@@ -41,6 +41,18 @@ import { PickupCalendar } from './PickupCalendar';
 
 /** Sorteio do código do pedido com o gerador criptográfico do navegador. */
 const cryptoRandom = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+
+/**
+ * Faz balançar uma vez cada parte marcada com `data-falta` (RN97). Tira e põe de novo a classe
+ * para o balanço recomeçar a cada toque; com "reduzir movimento", o CSS não anima.
+ */
+function balancarOQueFalta(raiz: HTMLElement) {
+  for (const el of raiz.querySelectorAll('.balanca')) el.classList.remove('balanca');
+  for (const el of raiz.querySelectorAll<HTMLElement>('[data-falta]')) {
+    void el.offsetWidth;
+    el.classList.add('balanca');
+  }
+}
 
 export function CheckoutView({
   produtos,
@@ -80,7 +92,12 @@ export function CheckoutView({
   const [agenda, setAgenda] = useState<AgendaDTO | null>(null);
   const [agendaError, setAgendaError] = useState<string | null>(null);
   const [settings, setSettings] = useState<PublicSettingsDTO | null>(null);
-  const [triedToSend, setTriedToSend] = useState(false);
+  // Quantas vezes o cliente apertou Enviar com algo faltando: a cada toque, o que falta balança.
+  const [tentativas, setTentativas] = useState(0);
+  const raiz = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (tentativas && raiz.current) balancarOQueFalta(raiz.current);
+  }, [tentativas]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -167,7 +184,7 @@ export function CheckoutView({
   // escolhe, RF56), o horário é obrigatório.
   else if (day.times.length && !pickup?.time) missing.push(`escolha o horário da ${recebe}`);
   if (Object.keys(addressErrors).length) missing.push('preencha o endereço de entrega');
-  if (Object.keys(errors).length) missing.push('confira seus dados');
+  if (Object.keys(errors).length) missing.push('preencha seus dados');
   if (!agreed) missing.push('marque "Li e concordo"');
 
   const order =
@@ -190,9 +207,12 @@ export function CheckoutView({
     order !== null && orderWhatsAppUrl(settings!.whatsappNumber, { ...order, code: 'VNL-XXXXX' }) === null;
 
   const send = () => {
-    setTriedToSend(true);
     touchAll();
-    if (missing.length || !order || !settings || tooLong) return;
+    if (missing.length) {
+      setTentativas((t) => t + 1);
+      return;
+    }
+    if (!order || !settings || tooLong) return;
     const code = generateOrderCode(cryptoRandom);
     const link = orderWhatsAppUrl(settings.whatsappNumber, { ...order, code });
     if (!link) return;
@@ -215,7 +235,7 @@ export function CheckoutView({
   };
 
   return (
-    <section className="cart" aria-labelledby="checkout-title">
+    <section ref={raiz} className="cart" aria-labelledby="checkout-title">
       <div className="cart__top">
         <button type="button" className="link" onClick={onBack}>
           ← Voltar ao carrinho
@@ -247,6 +267,7 @@ export function CheckoutView({
             onChange={setPickup}
             modo={entrega ? 'entrega' : 'retirada'}
             onModo={deliveryAvailable ? setModo : null}
+            falta={!day ? 'dia' : day.times.length && !pickup?.time ? 'horario' : null}
           />
           {entrega && (
             <AddressForm
@@ -288,7 +309,7 @@ export function CheckoutView({
                 </li>
               )}
             </ul>
-            <label className="agree">
+            <label className="agree" data-falta={agreed ? undefined : true}>
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
               Li e concordo
             </label>
@@ -299,14 +320,22 @@ export function CheckoutView({
               O pedido ficou grande demais para uma mensagem de WhatsApp. Divida em dois pedidos.
             </p>
           )}
-          {triedToSend && missing.length > 0 && (
-            <p className="field__error" role="alert">
+          {/* Cinza enquanto falta algo, verde de "pronto" quando dá para enviar (RF101, RN97). */}
+          <button
+            type="button"
+            className={missing.length ? 'primary add--pendente' : 'primary add--pronto'}
+            disabled={!settings || tooLong}
+            onClick={send}
+          >
+            Enviar pedido pelo WhatsApp
+          </button>
+          {missing.length > 0 && <p className="field__help send-falta">Para enviar: {missing.join(', ')}.</p>}
+          {/* A mesma frase, para leitores de tela, que não percebem o balanço (RN97). */}
+          {tentativas > 0 && missing.length > 0 && (
+            <p key={tentativas} className="so-leitor" role="alert">
               Para enviar: {missing.join(', ')}.
             </p>
           )}
-          <button type="button" className="primary primary--whatsapp" disabled={!settings || tooLong} onClick={send}>
-            Enviar pedido pelo WhatsApp
-          </button>
           <p className="field__help send-help">
             {'O WhatsApp abre com a mensagem pronta: é só apertar enviar. O pedido vale depois que a padaria confirmar.'}
           </p>
@@ -325,6 +354,7 @@ function PickupPicker({
   onChange,
   modo,
   onModo,
+  falta,
 }: {
   /** Nomes dos itens que saíram do cardápio com a página aberta (RN64, G36). */
   encerrados: string[];
@@ -336,6 +366,8 @@ function PickupPicker({
   modo: Modo;
   /** Troca entre retirada e entrega; `null` quando a entrega está desligada (RN05). */
   onModo: ((m: Modo) => void) | null;
+  /** O que balança quando o cliente aperta Enviar sem escolher (RN97). */
+  falta: 'dia' | 'horario' | null;
 }) {
   const day = agenda?.days.find((d) => d.date === value?.date);
   const entrega = modo === 'entrega';
@@ -409,16 +441,18 @@ function PickupPicker({
       {agenda && agenda.days.length > 0 && (
         <>
           <p className="checkout-label">Dia</p>
-          <PickupCalendar
-            days={agenda.days}
-            blocked={agenda.blocked}
-            value={value?.date ?? null}
-            onChange={(date) => {
-              setMotivo(null);
-              onChange({ date, time: null });
-            }}
-            onBlocked={(b) => setMotivo(`${shortDate(b.date)}: ${b.reason}`)}
-          />
+          <div className="balancavel" data-falta={falta === 'dia' || undefined}>
+            <PickupCalendar
+              days={agenda.days}
+              blocked={agenda.blocked}
+              value={value?.date ?? null}
+              onChange={(date) => {
+                setMotivo(null);
+                onChange({ date, time: null });
+              }}
+              onBlocked={(b) => setMotivo(`${shortDate(b.date)}: ${b.reason}`)}
+            />
+          </div>
           <p className="calendar__motivo" role="status" aria-live="polite">
             {motivo}
           </p>
@@ -444,55 +478,57 @@ function PickupPicker({
             <>
               <p className="checkout-label">Horário</p>
               {/* Horários de 30 em 30 minutos (RN51), separados em manhã e tarde para achar rápido. */}
-              {[
-                { label: 'Manhã', times: todosHorarios.filter((t) => t < '12:00') },
-                { label: 'Tarde', times: todosHorarios.filter((t) => t >= '12:00') },
-              ]
-                .filter((g) => g.times.length)
-                .map((g) => (
-                  <div key={g.label} className="time-group">
-                    <p className="time-group__label">{g.label}</p>
-                    <div
-                      className="group__options"
-                      role="radiogroup"
-                      aria-label={`Horário da retirada, ${g.label.toLowerCase()}`}
-                    >
-                      {g.times.map((t) => {
-                        const fora = horariosFora.get(t);
-                        // Horário indisponível: apagado, mas clicável para dizer por quê (RF59, C107).
-                        if (fora)
+              <div className="balancavel" data-falta={falta === 'horario' || undefined}>
+                {[
+                  { label: 'Manhã', times: todosHorarios.filter((t) => t < '12:00') },
+                  { label: 'Tarde', times: todosHorarios.filter((t) => t >= '12:00') },
+                ]
+                  .filter((g) => g.times.length)
+                  .map((g) => (
+                    <div key={g.label} className="time-group">
+                      <p className="time-group__label">{g.label}</p>
+                      <div
+                        className="group__options"
+                        role="radiogroup"
+                        aria-label={`Horário da retirada, ${g.label.toLowerCase()}`}
+                      >
+                        {g.times.map((t) => {
+                          const fora = horariosFora.get(t);
+                          // Horário indisponível: apagado, mas clicável para dizer por quê (RF59, C107).
+                          if (fora)
+                            return (
+                              <button
+                                key={t}
+                                type="button"
+                                aria-disabled="true"
+                                aria-label={`${t}: indisponível, ${fora}`}
+                                className="chip chip--time chip--off"
+                                onClick={() => setMotivo(`${t}: ${fora}`)}
+                              >
+                                {t}
+                              </button>
+                            );
+                          const on = value?.time === t;
                           return (
                             <button
                               key={t}
                               type="button"
-                              aria-disabled="true"
-                              aria-label={`${t}: indisponível, ${fora}`}
-                              className="chip chip--time chip--off"
-                              onClick={() => setMotivo(`${t}: ${fora}`)}
+                              role="radio"
+                              aria-checked={on}
+                              className={on ? 'chip chip--on chip--time' : 'chip chip--time'}
+                              onClick={() => {
+                                setMotivo(null);
+                                onChange({ date: day.date, time: t });
+                              }}
                             >
                               {t}
                             </button>
                           );
-                        const on = value?.time === t;
-                        return (
-                          <button
-                            key={t}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            className={on ? 'chip chip--on chip--time' : 'chip chip--time'}
-                            onClick={() => {
-                              setMotivo(null);
-                              onChange({ date: day.date, time: t });
-                            }}
-                          >
-                            {t}
-                          </button>
-                        );
-                      })}
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+              </div>
             </>
           )}
         </>
@@ -521,6 +557,8 @@ function CustomerForm({
     'aria-describedby': `${id}-${name}-help`,
     onBlur: () => onBlur(name),
   });
+  // Campo com erro balança quando o cliente aperta Enviar (RN97).
+  const falta = (name: keyof CustomerData) => (errors[name] ? true : undefined);
   const help = (name: keyof CustomerData, text?: string) => (
     <p id={`${id}-${name}-help`} className={touched[name] && errors[name] ? 'field__error' : 'field__help'}>
       {touched[name] && errors[name] ? errors[name] : text}
@@ -532,7 +570,7 @@ function CustomerForm({
       <h3 id={`${id}-title`}>Seus dados</h3>
       <p className="field__help">Vão só na mensagem do WhatsApp e não ficam salvos neste site.</p>
 
-      <div className="field">
+      <div className="field" data-falta={falta('name')}>
         <label htmlFor={`${id}-name`}>Nome completo</label>
         <input
           {...field('name')}
@@ -544,7 +582,7 @@ function CustomerForm({
         {help('name')}
       </div>
 
-      <div className="field">
+      <div className="field" data-falta={falta('cpf')}>
         <label htmlFor={`${id}-cpf`}>CPF</label>
         <input
           {...field('cpf')}
@@ -557,7 +595,7 @@ function CustomerForm({
         {help('cpf', 'Usado para identificar você no pedido e para a nota fiscal.')}
       </div>
 
-      <div className="field">
+      <div className="field" data-falta={falta('phone')}>
         <label htmlFor={`${id}-phone`}>Telefone com DDD</label>
         <input
           {...field('phone')}
@@ -571,7 +609,7 @@ function CustomerForm({
         {help('phone')}
       </div>
 
-      <div className="field">
+      <div className="field" data-falta={falta('note')}>
         <label htmlFor={`${id}-note`}>Observação do pedido (opcional)</label>
         <textarea
           {...field('note')}
@@ -618,7 +656,7 @@ function AddressForm({
         {ADDRESS_FIELDS.map(({ key, label, autoComplete, help }) => {
           const showError = touched[key] && errors[key];
           return (
-            <div key={key} className={`field address__${key}`}>
+            <div key={key} className={`field address__${key}`} data-falta={errors[key] ? true : undefined}>
               <label htmlFor={`${id}-${key}`}>{label}</label>
               <input
                 id={`${id}-${key}`}

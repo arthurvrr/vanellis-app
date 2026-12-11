@@ -197,10 +197,13 @@ body {
 }
 /* Grupo que falta escolher, depois de apertar Adicionar (RN96): os botões das opções balançam
    uma vez. Com "reduzir movimento", não balançam; a linha abaixo do botão diz o que falta. */
-.group--falta .group__options {
+.group--falta .group__options,
+/* Na revisão do pedido (RN97): cada parte que falta, ao apertar Enviar. */
+.balanca {
   animation: balanco 0.35s ease-in-out;
 }
-.group__falta {
+.group__falta,
+.so-leitor {
   /* A frase não aparece na tela (pedido em 11/12/2026: polui), mas é lida por leitores de tela,
      que não percebem o balanço (RN96). */
   position: absolute;
@@ -227,7 +230,8 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .group--falta .group__options {
+  .group--falta .group__options,
+  .balanca {
     animation: none;
   }
 }
@@ -775,6 +779,10 @@ body {
   text-align: center;
   text-decoration: none;
   line-height: 3rem;
+}
+.send-falta {
+  margin-top: 0.5rem;
+  text-align: center;
 }
 .send-help {
   margin-top: 0.5rem;
