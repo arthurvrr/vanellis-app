@@ -5,8 +5,11 @@ import {
   cardPrice,
   formatBRL,
   formatRange,
+  fraseDaFalta,
   HIDDEN_PRICE_LABEL,
   leadNotice,
+  missingGroups,
+  pistaDoGrupo,
   type OptionGroupDTO,
   type ProductDTO,
   type Selection,
@@ -53,7 +56,15 @@ export function ProductDetailView({
 }) {
   const [selection, setSelection] = useState<Selection>({});
   const [quantity, setQuantity] = useState(product.minQuantity);
+  // Quantas vezes o cliente apertou Adicionar com escolha faltando: a cada toque, os grupos que
+  // faltam balançam de novo (RN96). Antes do primeiro toque, nada fica destacado.
+  const [tentativas, setTentativas] = useState(0);
   const blocked = cannotAdd(product, selection);
+  const faltando = missingGroups(product, selection);
+  // Indisponível ou com prazo encerrado: o botão fica desativado de verdade (C222). Faltar
+  // escolha não desativa: o botão fica cinza e, ao apertar, mostra o que falta (RF100).
+  const impedido = !product.available || product.orderClosed === true;
+  const destacados = tentativas > 0 ? faltando : [];
 
   const toggle = (group: OptionGroupDTO, optionId: number) => {
     setSelection((prev) => {
@@ -97,12 +108,14 @@ export function ProductDetailView({
         {/* Antecedência própria do produto e a primeira retirada possível (RF58, C105). */}
         {leadNotice(product) && <p className="card__lead">{leadNotice(product)}</p>}
 
-        {product.groups.map((g) => (
-          <fieldset key={g.id} className="group">
+        {product.groups.map((g) => {
+          const falta = destacados.includes(g.id);
+          return (
+          // A chave muda a cada toque para o balanço recomeçar (RN96).
+          <fieldset key={falta ? `${g.id}-${tentativas}` : g.id} className={falta ? 'group group--falta' : 'group'}>
             <legend>
               {g.name}
-              {g.maxSelect > 1 && <span className="group__hint"> (até {g.maxSelect})</span>}
-              {g.minSelect === 0 && <span className="group__hint"> (opcional)</span>}
+              <span className="group__pista"> {pistaDoGrupo(g)}</span>
             </legend>
             <div className="group__options">
               {g.options
@@ -123,8 +136,14 @@ export function ProductDetailView({
                   );
                 })}
             </div>
+            {falta && (
+              <p className="group__falta" role="alert">
+                {fraseDaFalta(g)}
+              </p>
+            )}
           </fieldset>
-        ))}
+          );
+        })}
 
         {chosenDescriptions.map((d) => (
           <p key={d} className="card__desc">
@@ -147,9 +166,9 @@ export function ProductDetailView({
           />
           <button
             type="button"
-            className="add"
-            disabled={blocked !== null || !onAdd}
-            onClick={() => onAdd?.(selection, quantity)}
+            className={faltando.length ? 'add add--pendente' : 'add add--pronto'}
+            disabled={impedido || !onAdd}
+            onClick={() => (faltando.length ? setTentativas((t) => t + 1) : onAdd?.(selection, quantity))}
           >
             Adicionar
           </button>
