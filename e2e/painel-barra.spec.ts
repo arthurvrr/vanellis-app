@@ -197,7 +197,8 @@ test('C190: "Ver cardápio" abre o cardápio numa nova aba e o painel continua o
   const [aba] = await Promise.all([page.waitForEvent('popup'), link.click()]);
   await aba.waitForLoadState();
   expect(new URL(aba.url()).pathname).toBe('/');
-  await expect(aba.getByRole('button', { name: /Coxinha/ }).first().or(aba.getByRole('heading').first())).toBeVisible();
+  // O site abre direto no cardápio (RF103).
+  await expect(aba.getByRole('navigation', { name: 'Categorias do cardápio' })).toBeVisible();
   await expect(page).toHaveURL(/\/painel\/#agenda$/);
   await aba.close();
 });

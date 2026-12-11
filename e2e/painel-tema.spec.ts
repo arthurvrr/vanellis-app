@@ -110,7 +110,8 @@ test('C176: o painel e o login não usam nada da marca, nos dois modos', async (
 test('C177: o site do cliente continua com as cores e a fonte da marca', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /Coxinha/ }).first().or(page.getByRole('heading').first())).toBeVisible();
+  // O site abre direto no cardápio (RF103).
+  await expect(page.getByRole('navigation', { name: 'Categorias do cardápio' })).toBeVisible();
   expect(await token(page, '--destaque')).toBe('#82652f');
   expect(await token(page, '--fundo')).toBe('#fbf6ec');
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/LouisGeorgeCafe/);

@@ -95,13 +95,14 @@ test('3. cardápio especial só deixa retirar na data dele', async ({ page }) =>
   });
   expect(salvo.ok()).toBeTruthy();
 
-  // O cliente vê a ceia em destaque, com o anúncio pela data de retirada (dia normal: só o dia,
-  // RN62), e só consegue escolher a data dela.
+  // O site abre na ceia, a primeira aba (RF103), com o anúncio pela data de retirada (dia normal:
+  // só o dia, RN62), e o cliente só consegue escolher a data dela.
   await page.goto('/');
   const [, mes, dia] = retirada.split('-');
-  const cartao = page.getByRole('button', { name: new RegExp(`Cardápio especial.*${nomeCeia}`) });
-  await expect(cartao).toBeVisible();
-  await expect(cartao).toContainText(`Retirada em ${dia}/${mes}`);
+  const aba = page.getByRole('navigation', { name: 'Categorias do cardápio' }).getByRole('button').first();
+  await expect(aba).toContainText(nomeCeia);
+  await expect(aba).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.menu-intro')).toContainText(`Retirada em ${dia}/${mes}`);
   await adicionar(page, ceia.slug, nomeChester);
   await adicionar(page, 'salgados', 'Coxinha');
   await page.goto('/#dados');
