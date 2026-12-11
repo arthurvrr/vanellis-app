@@ -1,6 +1,6 @@
 // Várias fotos por produto e por opção no painel (RF76, RN86; C229–C233). A Torta Baixa tem o grupo
 // Sabor, que troca a foto. Cada teste devolve o produto como estava.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { editarPelaLista, entrarNoPainel } from './ajuda';
 
 // Foto PNG de 1x1 pixel, suficiente para o servidor aceitar e converter.
@@ -31,6 +31,16 @@ async function enviar(page: Page, rotulo: string) {
   await expect(page.getByText('Enviando…')).toHaveCount(0);
 }
 
+/** Arrasta com o mouse uma foto até o lugar de outra (C230, C235). */
+async function arrastar(page: Page, de: Locator, para: Locator) {
+  const a = (await de.boundingBox())!;
+  const b = (await para.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
+  await page.mouse.up();
+}
+
 const fotosDoProduto = (page: Page) => page.getByRole('list', { name: 'Fotos de Torta Baixa' }).locator('img');
 const srcs = (page: Page) => fotosDoProduto(page).evaluateAll((imgs) => imgs.map((i) => i.getAttribute('src')));
 
@@ -45,13 +55,10 @@ test('C229–C232: até 5 fotos no produto, reordenar, texto de cada uma e tirar
     await expect(lista.getByRole('listitem').first().getByText('Principal')).toBeVisible();
     await expect(lista.getByText('Principal')).toHaveCount(1);
 
-    // C230: a terceira, movida duas vezes para a esquerda, vira a principal.
+    // C230: a terceira, arrastada até o primeiro lugar, vira a principal.
     const antes = await srcs(page);
-    await page.getByRole('button', { name: 'Mover a foto 3 para a esquerda' }).click();
-    await page.getByRole('button', { name: 'Mover a foto 2 para a esquerda' }).click();
+    await arrastar(page, page.getByRole('button', { name: 'Foto 3', exact: true }), page.getByRole('button', { name: 'Foto 1', exact: true }));
     expect(await srcs(page)).toEqual([antes[2], antes[0], antes[1], antes[3], antes[4]]);
-    // A principal não tem para onde ir à esquerda: a seta some.
-    await expect(page.getByLabel('Mover a foto 1 para a esquerda')).toBeHidden();
 
     // C231: cada foto com o seu texto alternativo.
     await page.getByLabel('Texto alternativo da foto 1').fill('Torta inteira');
@@ -102,7 +109,7 @@ test('C233: a opção que troca a foto guarda até 3 fotos; a miniatura da linha
       await expect(page.getByRole('button', { name: `Fotos de ${opcao} (3/3)` })).toBeVisible();
 
       // A miniatura da linha mostra a principal, também depois de reordenar.
-      await fotosDaOpcao.getByRole('button', { name: 'Mover a foto 2 para a esquerda' }).click();
+      await arrastar(page, fotosDaOpcao.getByRole('button', { name: 'Foto 2', exact: true }), fotosDaOpcao.getByRole('button', { name: 'Foto 1', exact: true }));
       const principal = await fotosDaOpcao.locator('img').first().getAttribute('src');
       await expect(linha.locator('.foto-mini img')).toHaveAttribute('src', principal!);
 
@@ -114,4 +121,37 @@ test('C233: a opção que troca a foto guarda até 3 fotos; a miniatura da linha
       expect(fotos[0]!.url).toBe(principal);
     },
   );
+});
+
+test('C235: sem botões embaixo da foto; × no canto, arrastar e teclado mudam o lugar', async ({ page }) => {
+  await comTorta(page, (c) => ({ ...c, photos: [] }), async () => {
+    for (let i = 0; i < 3; i++) await enviar(page, 'Adicionar foto de Torta Baixa');
+    const lista = page.getByRole('list', { name: 'Fotos de Torta Baixa' });
+    // Embaixo de cada foto, só o texto alternativo: nada de setas.
+    await expect(lista.getByRole('button', { name: /^Mover/ })).toHaveCount(0);
+    // O × fica no canto de cima da foto, dentro dela.
+    const foto = (await lista.getByRole('button', { name: 'Foto 1', exact: true }).boundingBox())!;
+    const tirar = (await lista.getByRole('button', { name: 'Tirar a foto 1' }).boundingBox())!;
+    expect(tirar.y).toBeLessThan(foto.y + foto.height / 3);
+    expect(tirar.x).toBeGreaterThan(foto.x + foto.width / 2);
+
+    const antes = await srcs(page);
+    // Arrastar a última até o primeiro lugar: vira a principal, e o selo vai com ela.
+    await arrastar(page, lista.getByRole('button', { name: 'Foto 3', exact: true }), lista.getByRole('button', { name: 'Foto 1', exact: true }));
+    expect(await srcs(page)).toEqual([antes[2], antes[0], antes[1]]);
+    await expect(lista.getByRole('listitem').first().getByText('Principal')).toBeVisible();
+    await expect(lista.getByText('Principal')).toHaveCount(1);
+
+    // Pelo teclado: com a foto em foco, → a leva uma casa para a direita e o foco fica nela.
+    await lista.getByRole('button', { name: 'Foto 1', exact: true }).focus();
+    await page.keyboard.press('ArrowRight');
+    expect(await srcs(page)).toEqual([antes[0], antes[2], antes[1]]);
+    await expect(lista.getByRole('button', { name: 'Foto 2', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    expect(await srcs(page)).toEqual([antes[2], antes[0], antes[1]]);
+
+    // Um toque sem arrastar não muda nada.
+    await lista.getByRole('button', { name: 'Foto 2', exact: true }).click();
+    expect(await srcs(page)).toEqual([antes[2], antes[0], antes[1]]);
+  });
 });
