@@ -8,7 +8,6 @@ import { ContactIcons } from './components/ContactIcons';
 import { CheckoutView } from './components/Checkout';
 import { ConfirmationView } from './components/ConfirmationView';
 import { FolderTabs } from './components/FolderTabs';
-import { HomeView } from './components/HomeView';
 import { MenuCard } from './components/MenuCard';
 import { ProductSheet } from './components/ProductSheet';
 import { SidePanel } from './components/SidePanel';
@@ -17,26 +16,28 @@ import { fetchCatalogo } from './lib/api';
 import { useCart } from './lib/cart';
 import { useMediaQuery } from './lib/useMediaQuery';
 
-type View = 'inicio' | 'cardapio' | 'carrinho' | 'dados' | 'confirmacao';
+type View = 'cardapio' | 'carrinho' | 'dados' | 'confirmacao';
 const FIXED: Record<string, View> = { '#carrinho': 'carrinho', '#dados': 'dados', '#confirmacao': 'confirmacao' };
 
-/** Tela pelo endereço: '' = entrada, '#cardapio' ou '#<categoria>' = cardápio, demais fixas. */
+/**
+ * Tela pelo endereço: '#<categoria>' = o cardápio nela; carrinho, dados e confirmação, fixas. O
+ * resto (sem endereço, '#cardapio', um link antigo) abre o cardápio na primeira aba (RF103, C248).
+ */
 function routeFromHash(slugs: string[]): { view: View; slug: string | null } {
   const h = window.location.hash;
   if (FIXED[h]) return { view: FIXED[h], slug: null };
   const slug = h.slice(1);
-  if (h === '#cardapio') return { view: 'cardapio', slug: null };
-  if (slugs.includes(slug)) return { view: 'cardapio', slug };
-  return { view: 'inicio', slug: null };
+  return { view: 'cardapio', slug: slugs.includes(slug) ? slug : null };
 }
 
-// Telas do cliente (RNF02): Entrada, Cardápio, Carrinho, Retirada e dados, Confirmação.
+// Telas do cliente (RNF02): Cardápio, Carrinho, Retirada e dados, Confirmação. Sem tela de
+// entrada: o site abre direto na primeira aba, o cardápio especial quando houver (RF103).
 // A tela fica no endereço (#tortas, #carrinho...) para o botão "voltar" do celular funcionar e
 // para a padaria poder divulgar o link de uma categoria.
 export function App() {
   const [catalogo, setCatalogo] = useState<CatalogoDTO | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [route, setRoute] = useState<{ view: View; slug: string | null }>({ view: 'inicio', slug: null });
+  const [route, setRoute] = useState<{ view: View; slug: string | null }>({ view: 'cardapio', slug: null });
   const [aberto, setAberto] = useState<ProductDTO | null>(null);
   const { lines } = useCart();
   const desktop = useMediaQuery('(min-width: 1024px)');
@@ -64,7 +65,7 @@ export function App() {
   }, [catalogo]);
 
   const go = (v: Exclude<View, 'cardapio'>) => {
-    window.location.hash = v === 'inicio' ? '' : `#${v}`;
+    window.location.hash = `#${v}`;
   };
   const goMenu = (slug?: string | null) => {
     window.location.hash = `#${slug ?? catalogo?.categorias[0]?.slug ?? 'cardapio'}`;
@@ -76,7 +77,7 @@ export function App() {
     <>
       <header className="header">
         <h1>
-          <button type="button" className="header__logo" onClick={() => go('inicio')}>
+          <button type="button" className="header__logo" onClick={() => goMenu()}>
             {marca.logotipo ? <img className="header__logo-img" src={marca.logotipo} alt={marca.nome} /> : marca.nome}
           </button>
         </h1>
@@ -161,17 +162,6 @@ export function App() {
     );
   }
 
-  if (view === 'inicio') {
-    return (
-      <>
-        <AnnouncementBar />
-        {header}
-        <HomeView catalogo={catalogo} onCategory={goMenu} />
-        <SiteFooter />
-      </>
-    );
-  }
-
   const categoria = catalogo.categorias.find((c) => c.slug === route.slug) ?? catalogo.categorias[0];
   // Um produto pode estar em vários cardápios, cada um na sua ordem (RF64), e o cardápio pode estar
   // dividido em seções, com os produtos sem seção no fim (RF73).
@@ -182,6 +172,8 @@ export function App() {
     (aberto && produtos.some((p) => p.id === aberto.id) ? aberto : null) ?? produtos.find((p) => p.available) ?? null;
   return (
     <>
+      {/* Situação da loja e antecedência (ou a pausa) no topo do cardápio (RF103). */}
+      <AnnouncementBar />
       {header}
       <FolderTabs categorias={catalogo.categorias} activeId={categoria?.id ?? null} onSelect={goMenu} />
       {categoria && <AberturaDaAba src={fotoDeAbertura(catalogo, categoria)} />}

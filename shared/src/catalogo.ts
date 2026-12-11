@@ -140,10 +140,6 @@ export function visibleCategories(catalogo: Pick<CatalogoDTO, 'categorias' | 'pr
 }
 
 /**
- * Produtos de um cardápio (RF64), na ordem dele (`productIds`, quando vem); sem ela, na ordem do
- * catálogo. Um produto pode estar em mais de um cardápio.
- */
-/**
  * Foto de abertura da aba (RF102, RN98): a do cardápio; sem ela, a capa; sem capa, a do primeiro
  * produto com foto, na ordem do cardápio; sem nenhuma, `null` (a aba abre sem foto).
  */
@@ -159,6 +155,10 @@ export function fotoDeAbertura(
   );
 }
 
+/**
+ * Produtos de um cardápio (RF64), na ordem dele (`productIds`, quando vem); sem ela, na ordem do
+ * catálogo. Um produto pode estar em mais de um cardápio.
+ */
 export function productsOf(catalogo: Pick<CatalogoDTO, 'categorias' | 'produtos'>, categoryId: number): ProductDTO[] {
   const doCardapio = catalogo.produtos.filter((p) => p.categoryIds.includes(categoryId));
   const ordem = catalogo.categorias.find((c) => c.id === categoryId)?.productIds;

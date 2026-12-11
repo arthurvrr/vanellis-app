@@ -575,7 +575,7 @@ export function weekSummary(hours: OpeningHours[]): string {
 }
 
 /**
- * Texto do selo da entrada: "Aberto agora · fecha às 19h" ou "Fechado · abre amanhã às 7h30".
+ * Situação da loja: "Aberto agora · fecha às 19h" ou "Fechado · abre amanhã às 7h30".
  * Sem nenhum dia aberto nas próximas duas semanas (todos os dias fechados no horário, ou um
  * período longo bloqueado): "Temporariamente fechado".
  */
@@ -591,7 +591,18 @@ export function statusLabel(s: StoreStatus, today: string): string {
   return `Fechado · abre ${when} às ${formatHour(s.nextOpen.time)}`;
 }
 
-/** Dados da loja para a entrada e o rodapé do site. */
+/**
+ * Texto da faixa do topo do cardápio (RF103): a situação da loja e a antecedência mínima; com os
+ * pedidos pausados, o aviso de pausa no lugar da antecedência.
+ */
+export function textoDaFaixa(loja: Pick<StoreInfoDTO, 'today' | 'paused' | 'minLeadHours' | 'status'>): string {
+  const aviso = loja.paused
+    ? 'No momento não estamos recebendo pedidos pelo site. Fale com a gente pelo WhatsApp.'
+    : `Encomendas com ${loja.minLeadHours}h de antecedência`;
+  return `${statusLabel(loja.status, loja.today)} · ${aviso}`;
+}
+
+/** Dados da loja para o topo do cardápio e o rodapé do site. */
 export interface StoreInfoDTO {
   today: string;
   paused: boolean;
