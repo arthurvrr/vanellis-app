@@ -9,12 +9,33 @@
 import type { PriceMode, SaleUnit } from './catalogo';
 import { problemaPreco } from './precos';
 
+/** Uma foto do produto ou da opção (RF76): a primeira da lista é a principal (RN86). */
+export interface PhotoForm {
+  url: string;
+  /** Texto alternativo; sem ele, o site usa o nome do produto. */
+  alt: string | null;
+}
+
+/** Limites de fotos (RN86): as fotos ficam no próprio banco e no backup. */
+export const MAX_FOTOS_PRODUTO = 5;
+export const MAX_FOTOS_OPCAO = 3;
+
+/** A lista com a foto `de` levada para a posição `para`; posição fora da lista não muda nada. */
+export function moverFoto<T>(fotos: T[], de: number, para: number): T[] {
+  if (para < 0 || para >= fotos.length || de === para) return fotos;
+  const nova = [...fotos];
+  const [foto] = nova.splice(de, 1);
+  nova.splice(para, 0, foto!);
+  return nova;
+}
+
 export interface OptionForm {
   /** Ausente em opção nova. Manter o id preserva os carrinhos dos clientes. */
   id?: number;
   name: string;
   description: string | null;
-  imageUrl: string | null;
+  /** Fotos da opção que troca a foto, a principal primeiro (RF76). */
+  photos: PhotoForm[];
   price: number | null;
   weightMinKg: number | null;
   weightMaxKg: number | null;
@@ -48,8 +69,8 @@ export interface ProductForm {
   sectionIds?: Record<number, number>;
   name: string;
   description: string | null;
-  imageUrl: string | null;
-  imageAlt: string | null;
+  /** Fotos do produto, a principal primeiro (RF76). */
+  photos: PhotoForm[];
   pdvCode: string | null;
   saleUnit: SaleUnit;
   basePrice: number | null;
@@ -84,7 +105,7 @@ export interface TemplateDTO {
 export const emptyOption = (): OptionForm => ({
   name: '',
   description: null,
-  imageUrl: null,
+  photos: [],
   price: null,
   weightMinKg: null,
   weightMaxKg: null,
@@ -113,8 +134,7 @@ export function productFromTemplate(
     categoryIds: categoryId === null ? [] : [categoryId],
     name: '',
     description: null,
-    imageUrl: null,
-    imageAlt: null,
+    photos: [],
     pdvCode: null,
     saleUnit: t?.saleUnit ?? 'UN',
     basePrice: null,
@@ -185,6 +205,7 @@ export function validateProduct(p: ProductForm): FormProblems {
   if (replaceGroups.length > 1) errors.push('Só um grupo pode trocar o preço');
   if (weightGroups.length > 1) errors.push('Só um grupo pode ter faixa de peso');
   if (p.groups.filter((x) => x.controlsImage).length > 1) errors.push('Só um grupo pode trocar a foto');
+  if (p.photos.length > MAX_FOTOS_PRODUTO) errors.push(`Até ${MAX_FOTOS_PRODUTO} fotos por produto`);
   // G18: com dois, a mensagem do pedido levaria só o código do primeiro grupo escolhido.
   if (p.groups.filter((x) => x.hasPdv).length > 1) errors.push('Só um grupo pode ter código PDV');
 
@@ -237,7 +258,8 @@ export function validateProduct(p: ProductForm): FormProblems {
       const problema = grp.priceMode && problemaPreco(o.price, grp.priceMode);
       if (problema) errors.push(`${ol}: ${minuscula(problema)}`);
       if (grp.hasWeight && !weight(o.weightMinKg, o.weightMaxKg)) errors.push(`${ol}: informe a faixa de peso`);
-      if (grp.controlsImage && !o.imageUrl) warnings.push(`${ol}: sem foto (o cliente vê "Foto em breve")`);
+      if (o.photos.length > MAX_FOTOS_OPCAO) errors.push(`${ol}: até ${MAX_FOTOS_OPCAO} fotos`);
+      if (grp.controlsImage && !o.photos.length) warnings.push(`${ol}: sem foto (o cliente vê "Foto em breve")`);
     });
   });
 
@@ -251,7 +273,7 @@ export function validateProduct(p: ProductForm): FormProblems {
 
   const pdv = pdvWarning(p);
   if (pdv) warnings.push(pdv);
-  if (!p.imageUrl) warnings.push('Produto sem foto');
+  if (!p.photos.length) warnings.push('Produto sem foto');
 
   return { errors, warnings };
 }

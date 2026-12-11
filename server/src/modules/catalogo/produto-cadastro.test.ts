@@ -75,13 +75,13 @@ describe('Endereço da foto (G08)', () => {
   it('recusa foto de produto ou de opção com endereço de fora do site', async () => {
     const produto = await op('POST', '/api/painel/catalogo/produtos', {
       ...coxinha(),
-      imageUrl: 'https://outro-site.com/foto.jpg',
+      photos: [{ url: 'https://outro-site.com/foto.jpg', alt: null }],
     });
     expect(produto.status).toBe(400);
     const t = torta();
     const opcao = await op('POST', '/api/painel/catalogo/produtos', {
       ...t,
-      groups: [{ ...t.groups[0]!, options: [opt('Mini', { weightMinKg: 1, weightMaxKg: 1.2, imageUrl: 'javascript:alert(1)' })] }],
+      groups: [{ ...t.groups[0]!, options: [opt('Mini', { weightMinKg: 1, weightMaxKg: 1.2, photos: [{ url: 'javascript:alert(1)', alt: null }] })] }],
     });
     expect(opcao.status).toBe(400);
   });
@@ -89,13 +89,13 @@ describe('Endereço da foto (G08)', () => {
   it('aceita foto guardada pelo painel ou do próprio site', async () => {
     const doSite = await op('POST', '/api/painel/catalogo/produtos', {
       ...coxinha(),
-      imageUrl: '/images/card-images/coxinha-frango.webp',
+      photos: [{ url: '/images/card-images/coxinha-frango.webp', alt: null }],
     });
     expect(doSite.status).toBeLessThan(300);
     const guardada = await op('POST', '/api/painel/catalogo/produtos', {
       ...coxinha(),
       name: 'Coxinha de Queijo',
-      imageUrl: '/api/imagens/1',
+      photos: [{ url: '/api/imagens/1', alt: null }],
     });
     expect(guardada.status).toBeLessThan(300);
   });
@@ -110,12 +110,18 @@ describe('Dados do produto', () => {
       basePrice: 1.7,
       minQuantity: 30,
       description: 'Massa de batata',
-      imageUrl: '/images/card-images/coxinha-frango.webp',
+      photos: [{ url: '/images/card-images/coxinha-frango.webp', alt: null }],
       pdvCode: '1002',
     });
     expect(res.status).toBe(200);
     expect(res.body.warnings).toEqual([]);
-    expect(await noSite(id)).toMatchObject({ basePrice: 1.7, minQuantity: 30, description: 'Massa de batata', pdvCode: '1002' });
+    expect(await noSite(id)).toMatchObject({
+      basePrice: 1.7,
+      minQuantity: 30,
+      description: 'Massa de batata',
+      pdvCode: '1002',
+      imageUrl: '/images/card-images/coxinha-frango.webp',
+    });
   });
 
   it('avisa, sem impedir, quando falta código PDV ou foto', async () => {
@@ -246,13 +252,13 @@ describe('Foto compartilhada entre o produto e a cópia (G01)', () => {
 
   it('tirar a foto da cópia não apaga a foto do original', async () => {
     const foto = await enviarFoto();
-    const original = await criar({ ...coxinha(), imageUrl: foto });
+    const original = await criar({ ...coxinha(), photos: [{ url: foto, alt: null }] });
     const copia = await duplicar(original);
-    expect((await cadastro(copia)).imageUrl).toBe(foto);
+    expect((await cadastro(copia)).photos).toEqual([{ url: foto, alt: null }]);
 
-    await op('PUT', `/api/painel/catalogo/produtos/${copia}`, { ...(await cadastro(copia)), imageUrl: null });
+    await op('PUT', `/api/painel/catalogo/produtos/${copia}`, { ...(await cadastro(copia)), photos: [] });
     expect(await existe(foto)).toBe(true);
-    expect((await cadastro(original)).imageUrl).toBe(foto);
+    expect((await cadastro(original)).photos).toEqual([{ url: foto, alt: null }]);
   });
 
   it('excluir a cópia não apaga a foto do original nem a das opções', async () => {
@@ -261,8 +267,14 @@ describe('Foto compartilhada entre o produto e a cópia (G01)', () => {
     const t = torta();
     const original = await criar({
       ...t,
-      imageUrl: foto,
-      groups: [{ ...t.groups[0]!, controlsImage: true, options: t.groups[0]!.options.map((o) => ({ ...o, imageUrl: fotoOpcao })) }],
+      photos: [{ url: foto, alt: null }],
+      groups: [
+        {
+          ...t.groups[0]!,
+          controlsImage: true,
+          options: t.groups[0]!.options.map((o) => ({ ...o, photos: [{ url: fotoOpcao, alt: null }] })),
+        },
+      ],
     });
     const copia = await duplicar(original);
 
@@ -273,7 +285,7 @@ describe('Foto compartilhada entre o produto e a cópia (G01)', () => {
 
   it('quando ninguém mais usa a foto, ela é apagada (não sobra arquivo)', async () => {
     const foto = await enviarFoto();
-    const original = await criar({ ...coxinha(), imageUrl: foto });
+    const original = await criar({ ...coxinha(), photos: [{ url: foto, alt: null }] });
     const copia = await duplicar(original);
     await op('DELETE', `/api/painel/catalogo/produtos/${copia}`, {});
     await op('DELETE', `/api/painel/catalogo/produtos/${original}`, {});
@@ -282,10 +294,95 @@ describe('Foto compartilhada entre o produto e a cópia (G01)', () => {
 
   it('trocar a capa da categoria não apaga a foto que um produto usa', async () => {
     const foto = await enviarFoto();
-    await criar({ ...coxinha(), imageUrl: foto });
+    await criar({ ...coxinha(), photos: [{ url: foto, alt: null }] });
     await op('PUT', `/api/painel/catalogo/categorias/${salgados}`, { coverImageUrl: foto });
     await op('PUT', `/api/painel/catalogo/categorias/${salgados}`, { coverImageUrl: null });
     expect(await existe(foto)).toBe(true);
+  });
+});
+
+describe('Várias fotos por produto e por opção (RF76, RN86; C229–C234)', () => {
+  const enviarFoto = async () => {
+    const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: { r: 90, g: 60, b: 30 } } })
+      .png()
+      .toBuffer();
+    return (await op('POST', '/api/painel/imagens', png, { 'content-type': 'image/png' })).body.url as string;
+  };
+  const existe = async (url: string) => (await app.browser()('GET', url)).status === 200;
+  const fotos = (urls: string[], alt: (i: number) => string | null = () => null) => urls.map((url, i) => ({ url, alt: alt(i) }));
+  const noCardapio = async () => (await site()).produtos as { name: string; imageUrl: string | null; imageAlt: string | null }[];
+  const lista = async () => (await op('GET', '/api/painel/catalogo/produtos')).body as { name: string; imageUrl: string | null }[];
+
+  it('C229, C231: grava até 5 fotos na ordem, cada uma com o seu texto; o site e a lista mostram a principal', async () => {
+    const urls = [await enviarFoto(), await enviarFoto(), await enviarFoto(), await enviarFoto(), await enviarFoto()];
+    const id = await criar({ ...coxinha(), photos: fotos(urls, (i) => (i < 2 ? ` Foto ${i + 1} ` : null)) });
+    expect((await cadastro(id)).photos).toEqual(fotos(urls, (i) => (i < 2 ? `Foto ${i + 1}` : null)));
+    expect((await noCardapio()).find((p) => p.name === 'Coxinha')).toMatchObject({ imageUrl: urls[0], imageAlt: 'Foto 1' });
+    expect((await lista()).find((p) => p.name === 'Coxinha')).toMatchObject({ imageUrl: urls[0] });
+  });
+
+  it('C230: reordenar muda a principal no site e na lista', async () => {
+    const urls = [await enviarFoto(), await enviarFoto(), await enviarFoto()];
+    const id = await criar({ ...coxinha(), photos: fotos(urls) });
+    await op('PUT', `/api/painel/catalogo/produtos/${id}`, { ...(await cadastro(id)), photos: fotos([urls[2]!, urls[0]!, urls[1]!]) });
+    expect((await cadastro(id)).photos.map((f) => f.url)).toEqual([urls[2], urls[0], urls[1]]);
+    expect((await noCardapio()).find((p) => p.name === 'Coxinha')!.imageUrl).toBe(urls[2]);
+    expect((await lista()).find((p) => p.name === 'Coxinha')!.imageUrl).toBe(urls[2]);
+  });
+
+  it('C232: tirar a principal deixa a seguinte como principal, e a foto tirada sai do banco', async () => {
+    const urls = [await enviarFoto(), await enviarFoto(), await enviarFoto()];
+    const id = await criar({ ...coxinha(), photos: fotos(urls) });
+    await op('PUT', `/api/painel/catalogo/produtos/${id}`, { ...(await cadastro(id)), photos: fotos(urls.slice(1)) });
+    expect((await cadastro(id)).photos.map((f) => f.url)).toEqual(urls.slice(1));
+    expect(await existe(urls[0]!)).toBe(false);
+    expect(await existe(urls[1]!)).toBe(true);
+  });
+
+  it('C233: a opção guarda até 3 fotos; o site mostra a principal dela; tirar uma apaga a foto', async () => {
+    const urls = [await enviarFoto(), await enviarFoto(), await enviarFoto()];
+    const t = torta();
+    const grupo = (ph: ReturnType<typeof fotos>) => ({
+      ...t.groups[0]!,
+      controlsImage: true,
+      options: t.groups[0]!.options.map((o, i) => (i === 0 ? { ...o, photos: ph } : o)),
+    });
+    const id = await criar({ ...t, groups: [grupo(fotos(urls))] });
+    const salvo = await cadastro(id);
+    expect(salvo.groups[0]!.options[0]!.photos.map((f) => f.url)).toEqual(urls);
+    expect((await noSite(id)).groups[0].options[0].imageUrl).toBe(urls[0]);
+
+    const semPrimeira = { ...salvo, groups: [{ ...salvo.groups[0]!, options: salvo.groups[0]!.options.map((o, i) => (i === 0 ? { ...o, photos: o.photos.slice(1) } : o)) }] };
+    await op('PUT', `/api/painel/catalogo/produtos/${id}`, semPrimeira);
+    expect(await existe(urls[0]!)).toBe(false);
+  });
+
+  it('C234: o servidor recusa 6 fotos no produto ou 4 numa opção, sem gravar nada', async () => {
+    const seis = fotos(Array.from({ length: 6 }, (_, i) => `/api/imagens/${i + 1}`));
+    const produto = await op('POST', '/api/painel/catalogo/produtos', { ...coxinha(), photos: seis });
+    expect(produto.status).toBe(400);
+    expect(produto.body.errors ?? [produto.body.error]).toEqual(['Até 5 fotos por produto']);
+    const t = torta();
+    const opcao = await op('POST', '/api/painel/catalogo/produtos', {
+      ...t,
+      groups: [{ ...t.groups[0]!, options: t.groups[0]!.options.map((o) => ({ ...o, photos: seis.slice(0, 4) })) }],
+    });
+    expect(opcao.status).toBe(400);
+    expect(opcao.body.errors ?? [opcao.body.error]).toEqual(['Até 3 fotos por opção']);
+    expect(await app.db.select().from(product)).toEqual([]);
+  });
+
+  it('excluir o produto apaga as fotos dele e das opções', async () => {
+    const [doProduto, daOpcao] = [await enviarFoto(), await enviarFoto()];
+    const t = torta();
+    const id = await criar({
+      ...t,
+      photos: fotos([doProduto]),
+      groups: [{ ...t.groups[0]!, options: t.groups[0]!.options.map((o) => ({ ...o, photos: fotos([daOpcao]) })) }],
+    });
+    await op('DELETE', `/api/painel/catalogo/produtos/${id}`, {});
+    expect(await existe(doProduto)).toBe(false);
+    expect(await existe(daOpcao)).toBe(false);
   });
 });
 

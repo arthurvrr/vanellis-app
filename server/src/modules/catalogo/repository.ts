@@ -23,7 +23,7 @@ import { num } from '../../db/conversao';
 import { getAgendaInput } from '../agenda/repository';
 import { storeSettings } from '../configuracoes/schema';
 import { secoesPorCardapio } from './cardapios';
-import { category, option, optionGroup, product, productCategory } from './schema';
+import { category, option, optionGroup, optionPhoto, product, productCategory, productPhoto } from './schema';
 
 /**
  * Produtos sem código PDV para o caixa (RN41, C46), pela mesma regra do aviso do editor
@@ -142,9 +142,16 @@ export async function getCatalogo(db: DB, now: string): Promise<CatalogoDTO> {
   const rows = await db.query.product.findMany({
     orderBy: [asc(product.id)],
     with: {
+      // O site ainda mostra só a foto principal (RF76, primeira parte): a de menor posição.
+      photos: { orderBy: [asc(productPhoto.position), asc(productPhoto.id)], limit: 1 },
       groups: {
         orderBy: [asc(optionGroup.position), asc(optionGroup.id)],
-        with: { options: { orderBy: [asc(option.position), asc(option.id)] } },
+        with: {
+          options: {
+            orderBy: [asc(option.position), asc(option.id)],
+            with: { photos: { orderBy: [asc(optionPhoto.position), asc(optionPhoto.id)], limit: 1 } },
+          },
+        },
       },
     },
   });
@@ -156,8 +163,8 @@ export async function getCatalogo(db: DB, now: string): Promise<CatalogoDTO> {
     pdvCode: p.pdvCode,
     name: p.name,
     description: p.description,
-    imageUrl: p.imageUrl,
-    imageAlt: p.imageAlt,
+    imageUrl: p.photos[0]?.url ?? null,
+    imageAlt: p.photos[0]?.alt ?? null,
     saleUnit: p.saleUnit as SaleUnit,
     basePrice: num(p.basePrice),
     weightMinKg: num(p.weightMinKg),
@@ -178,7 +185,7 @@ export async function getCatalogo(db: DB, now: string): Promise<CatalogoDTO> {
         name: o.name,
         pdvCode: o.pdvCode,
         description: o.description,
-        imageUrl: o.imageUrl,
+        imageUrl: o.photos[0]?.url ?? null,
         priceMode: o.priceMode as PriceMode | null,
         price: num(o.price),
         weightMinKg: num(o.weightMinKg),

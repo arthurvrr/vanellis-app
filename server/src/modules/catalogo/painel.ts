@@ -14,7 +14,7 @@ import {
   specialMenuWarnings,
   type SpecialMenu,
 } from '@vanellis/shared';
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import type { DB } from '../../db/client';
@@ -25,13 +25,14 @@ import {
   createProduct,
   duplicate,
   FormError,
+  fotosDoProduto,
   listTemplates,
   loadProductForm,
   updateProduct,
 } from './produtoForm';
 import { idsNoCardapio, ordenar, secaoDe, secoesPorCardapio } from './cardapios';
 import { productsMissingPdv, specialMenus } from './repository';
-import { category, menuSection, option, optionGroup, product, productCategory } from './schema';
+import { category, menuSection, product, productCategory, productPhoto } from './schema';
 import { validarParametros } from '../../http/validar';
 
 /** "Pães de Fermentação" → "paes-de-fermentacao" */
@@ -262,12 +263,17 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
         pdvCode: product.pdvCode,
         available: product.available,
         priceHidden: product.priceHidden,
-        imageUrl: product.imageUrl,
         saleUnit: product.saleUnit,
       })
       .from(product)
       // A ordem de cada cardápio vem de `posicoes`; produto sem cardápio também aparece (RF64).
       .orderBy(asc(product.id));
+    // A miniatura da lista é a foto principal (RF76): a de menor posição de cada produto.
+    const fotos = await db
+      .select({ productId: productPhoto.productId, url: productPhoto.url })
+      .from(productPhoto)
+      .orderBy(desc(productPhoto.position), desc(productPhoto.id));
+    const principal = new Map(fotos.map((f) => [f.productId, f.url]));
     const vinculos = await db.select().from(productCategory);
     const posicoes = new Map<number, Record<number, number>>();
     const secoes = new Map<number, Record<number, number>>();
@@ -279,6 +285,7 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
       const pos = posicoes.get(p.id) ?? {};
       return {
         ...p,
+        imageUrl: principal.get(p.id) ?? null,
         categoryIds: Object.keys(pos).map(Number),
         posicoes: pos,
         secoes: secoes.get(p.id) ?? {},
@@ -439,15 +446,11 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
   // Exclusão definitiva (RF53): grupos e opções saem junto; fotos guardadas também.
   router.delete('/produtos/:id', async (req, res) => {
     const id = Number(req.params.id);
-    const [alvo] = await db.select({ imageUrl: product.imageUrl }).from(product).where(eq(product.id, id)).limit(1);
+    const [alvo] = await db.select({ id: product.id }).from(product).where(eq(product.id, id)).limit(1);
     if (!alvo) return fail(res, 404, 'Produto não encontrado');
-    const optionImages = await db
-      .select({ imageUrl: option.imageUrl })
-      .from(option)
-      .innerJoin(optionGroup, eq(option.groupId, optionGroup.id))
-      .where(eq(optionGroup.productId, id));
+    const fotos = await fotosDoProduto(db, id);
     await db.delete(product).where(eq(product.id, id));
-    for (const url of [alvo.imageUrl, ...optionImages.map((o) => o.imageUrl)]) await deleteStoredImage(db, url);
+    for (const url of new Set(fotos)) await deleteStoredImage(db, url);
     res.json(await listProdutos());
   });
 

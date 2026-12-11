@@ -36,7 +36,7 @@ test('C207: produto sem foto mostra "Foto em breve" no card do cardápio', async
   const { id } = lista.find((p: { name: string }) => p.name === 'Coxinha');
   const original = await (await api.get(`/api/painel/catalogo/produtos/${id}/cadastro`)).json();
   try {
-    expect((await api.put(`/api/painel/catalogo/produtos/${id}`, { data: { ...original, imageUrl: null } })).ok()).toBeTruthy();
+    expect((await api.put(`/api/painel/catalogo/produtos/${id}`, { data: { ...original, photos: [] } })).ok()).toBeTruthy();
     await page.goto('/#salgados');
     const card = page.locator('.mcard').filter({ hasText: 'Coxinha' }).first();
     await expect(card.getByText(SEM_FOTO)).toBeVisible();

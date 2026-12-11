@@ -1,16 +1,19 @@
 import {
   emptyGroup,
   emptyOption,
+  MAX_FOTOS_OPCAO,
+  MAX_FOTOS_PRODUTO,
   productFromTemplate,
   validateProduct,
   type GroupForm,
   type OptionForm,
+  type PhotoForm,
   type ProductForm,
   type TemplateDTO,
 } from '@vanellis/shared';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { api, ApiError, type CategoriaPainel } from './api';
-import { FotoMiniatura, FotoUpload } from './FotoUpload';
+import { FotoMiniatura, FotosEditor } from './FotoUpload';
 import { Adicionar, Icone, LAPIS, Remover, SetaSimples, SetaVazia, Voltar } from './ListaAgrupada';
 import { avisarAoSair, podeSair } from './saida';
 
@@ -212,6 +215,8 @@ export function ProdutoEditor({
   // Ajustes de grupo e descrições de opção abertos pelo operador (RF90).
   const [ajustesAbertos, setAjustesAbertos] = useState<Set<number | string>>(() => new Set());
   const [descricoesAbertas, setDescricoesAbertas] = useState<Set<string>>(() => new Set());
+  // Opções com as fotos abertas abaixo da linha (RF76).
+  const [fotosAbertas, setFotosAbertas] = useState<Set<string>>(() => new Set());
   // Celular (RF91): a prévia ocupa a tela no lugar do editor até "Fechar prévia".
   const [verPrevia, setVerPrevia] = useState(false);
 
@@ -286,6 +291,19 @@ export function ProdutoEditor({
     });
   const setGroup = (gi: number, patch: Partial<GroupForm>) =>
     setForm((f) => (f ? { ...f, groups: f.groups.map((g, i) => (i === gi ? { ...g, ...patch } : g)) } : f));
+  // Fotos (RF76): sempre sobre a lista mais recente, porque a foto chega depois do envio.
+  const setFotos = (fn: (fotos: PhotoForm[]) => PhotoForm[]) => setForm((f) => (f ? { ...f, photos: fn(f.photos) } : f));
+  const setFotosDaOpcao = (gi: number, oi: number, fn: (fotos: PhotoForm[]) => PhotoForm[]) =>
+    setForm((f) =>
+      f
+        ? {
+            ...f,
+            groups: f.groups.map((g, i) =>
+              i === gi ? { ...g, options: g.options.map((o, j) => (j === oi ? { ...o, photos: fn(o.photos) } : o)) } : g,
+            ),
+          }
+        : f,
+    );
   const setOption = (gi: number, oi: number, patch: Partial<OptionForm>) =>
     setForm((f) =>
       f
@@ -456,13 +474,15 @@ export function ProdutoEditor({
               />
             </div>
             <div className="field">
-              <span className="capa__label">Foto do produto</span>
-              <FotoUpload
-                value={form.imageUrl}
-                onChange={(url) => set({ imageUrl: url })}
+              <span className="capa__label">Fotos do produto</span>
+              <FotosEditor
+                fotos={form.photos}
+                max={MAX_FOTOS_PRODUTO}
+                nome={form.name.trim() || 'produto'}
+                onChange={setFotos}
+                onAdd={(url) => setFotos((fotos) => [...fotos, { url, alt: null }])}
                 onError={erro}
                 onBusy={marcarEnvio}
-                label="Foto"
               />
             </div>
             <div className="field">
@@ -706,10 +726,16 @@ export function ProdutoEditor({
                         <li key={o.id ?? `nova-${oi}`} className="opcao">
                           <div className="opcao__linha">
                             {g.controlsImage && (
+                              // A miniatura da linha é a foto principal: enviar sem foto põe a primeira,
+                              // trocar troca a principal, o × tira a principal (RN86).
                               <FotoMiniatura
-                                value={o.imageUrl}
+                                value={o.photos[0]?.url ?? null}
                                 nome={o.name}
-                                onChange={(url) => setOption(gi, oi, { imageUrl: url })}
+                                onChange={(url) =>
+                                  setFotosDaOpcao(gi, oi, (fotos) =>
+                                    url === null ? fotos.slice(1) : [{ url, alt: fotos[0]?.alt ?? null }, ...fotos.slice(1)],
+                                  )
+                                }
                                 onError={erro}
                                 onBusy={marcarEnvio}
                               />
@@ -830,6 +856,35 @@ export function ProdutoEditor({
                                 if (!e.target.value) setDescricoesAbertas((s) => new Set(s).add(chaveOpcao));
                                 setOption(gi, oi, { description: e.target.value || null });
                               }}
+                            />
+                          )}
+                          {/* Mais fotos da opção (RF76): abrem abaixo da linha, só depois da primeira. */}
+                          {g.controlsImage && o.photos.length > 0 && (
+                            <button
+                              type="button"
+                              className="link opcao__fotos-abrir"
+                              aria-expanded={fotosAbertas.has(chaveOpcao)}
+                              onClick={() =>
+                                setFotosAbertas((s) => {
+                                  const n = new Set(s);
+                                  if (n.has(chaveOpcao)) n.delete(chaveOpcao);
+                                  else n.add(chaveOpcao);
+                                  return n;
+                                })
+                              }
+                            >
+                              Fotos de {o.name || 'opção'} ({o.photos.length}/{MAX_FOTOS_OPCAO})
+                            </button>
+                          )}
+                          {g.controlsImage && o.photos.length > 0 && fotosAbertas.has(chaveOpcao) && (
+                            <FotosEditor
+                              fotos={o.photos}
+                              max={MAX_FOTOS_OPCAO}
+                              nome={o.name || 'opção'}
+                              onChange={(fn) => setFotosDaOpcao(gi, oi, fn)}
+                              onAdd={(url) => setFotosDaOpcao(gi, oi, (fotos) => [...fotos, { url, alt: null }])}
+                              onError={erro}
+                              onBusy={marcarEnvio}
                             />
                           )}
                         </li>

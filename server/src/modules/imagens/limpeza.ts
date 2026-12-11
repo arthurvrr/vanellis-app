@@ -6,7 +6,7 @@
 import { and, eq, lt, notExists, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { DB } from '../../db/client';
-import { category, option, product } from '../catalogo/schema';
+import { category, optionPhoto, productPhoto } from '../catalogo/schema';
 import { descreverErro } from '../../db/erro';
 import { limparHistorico } from '../avisos/avisos';
 import { URL_PREFIX } from './imagens';
@@ -16,17 +16,17 @@ const DIA_MS = 24 * 60 * 60 * 1000;
 
 /** Apaga as fotos sem uso enviadas antes de `agora` menos um dia; devolve quantas apagou. */
 export async function limparFotosOrfas(db: DB, agora: Date): Promise<number> {
-  // A URL guardada no cadastro é /api/imagens/<id> (imageUrl).
+  // A URL guardada nas fotos do cadastro é /api/imagens/<id> (product_photo, option_photo).
   const urlDaFoto: SQL = sql`${URL_PREFIX}::text || ${storedImage.id}::text`;
-  const ninguemUsa = (coluna: PgColumn, tabela: typeof product | typeof option | typeof category) =>
+  const ninguemUsa = (coluna: PgColumn, tabela: typeof productPhoto | typeof optionPhoto | typeof category) =>
     notExists(db.select({ um: sql`1` }).from(tabela).where(eq(coluna, urlDaFoto)));
   const apagadas = await db
     .delete(storedImage)
     .where(
       and(
         lt(storedImage.createdAt, new Date(agora.getTime() - DIA_MS)),
-        ninguemUsa(product.imageUrl, product),
-        ninguemUsa(option.imageUrl, option),
+        ninguemUsa(productPhoto.url, productPhoto),
+        ninguemUsa(optionPhoto.url, optionPhoto),
         ninguemUsa(category.coverImageUrl, category),
       ),
     )
