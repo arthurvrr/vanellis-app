@@ -2,6 +2,8 @@
    do painel em vez das da marca. Os tokens --p-* chegam copiados do painel (PreviaProduto.tsx),
    então a prévia acompanha o modo claro ou escuro. Entra só no quadro da prévia (?inline). */
 
+@import '../components/galeria.css';
+
 html {
   font-family: var(--p-fonte);
   color: var(--p-texto);

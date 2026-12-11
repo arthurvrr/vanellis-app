@@ -136,3 +136,26 @@ test('C200: no celular, espaço entre os botões do topo e o formulário, e aç�
   expect(linha.x + linha.width - (remover.x + remover.width)).toBeLessThanOrEqual(12);
   expect(seta.x - (descricao.x + descricao.width)).toBeGreaterThan(40);
 });
+
+test('C240: a prévia mostra a galeria com a foto enviada, antes de salvar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const id = await abrirTortaBaixa(page);
+  const previa = quadro(page);
+  const antes = (await (await page.request.get(`/api/painel/catalogo/produtos/${id}/cadastro`)).json()).photos as { url: string }[];
+  // Foto PNG de 1x1 pixel, suficiente para o servidor aceitar e converter.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await conteudo(page).getByLabel('Adicionar foto de Torta Baixa').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: png });
+  await expect(conteudo(page).getByText('Enviando…')).toHaveCount(0);
+  const n = antes.length + 1;
+  const nova = await conteudo(page).getByRole('list', { name: 'Fotos de Torta Baixa' }).locator('img').last().getAttribute('src');
+
+  await expect(previa.getByRole('button', { name: /^Foto \d+ de \d+$/ })).toHaveCount(n);
+  await previa.getByRole('button', { name: `Foto ${n} de ${n}` }).click();
+  await expect(previa.locator('.galeria img.detail__img')).toHaveAttribute('src', nova!);
+  // Nada foi salvo.
+  const salvo = await (await page.request.get(`/api/painel/catalogo/produtos/${id}/cadastro`)).json();
+  expect(salvo.photos).toHaveLength(antes.length);
+});

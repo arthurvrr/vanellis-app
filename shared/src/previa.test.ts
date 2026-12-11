@@ -29,6 +29,10 @@ describe('prévia do produto no editor (RF91, C200)', () => {
       description: 'Base crocante',
       imageUrl: '/p.webp',
       imageAlt: 'Torta',
+      photos: [
+        { url: '/p.webp', alt: 'Torta' },
+        { url: '/p2.webp', alt: 'Fatia' },
+      ],
       saleUnit: 'UN',
       basePrice: 159,
       weightMinKg: null,
@@ -106,6 +110,7 @@ describe('prévia do produto no editor (RF91, C200)', () => {
           pdvCode: null,
           description: null,
           imageUrl: null,
+          photos: [],
           priceMode: null,
           price: null,
           weightMinKg: null,
@@ -128,6 +133,10 @@ describe('prévia do produto no editor (RF91, C200)', () => {
     expect(o).toMatchObject({
       description: '3 kg',
       imageUrl: '/g.webp',
+      photos: [
+        { url: '/g.webp', alt: null },
+        { url: '/g2.webp', alt: null },
+      ],
       priceMode: 'add',
       price: 5,
       weightMinKg: 2.6,
@@ -170,5 +179,14 @@ describe('prévia do produto no editor (RF91, C200)', () => {
     expect(produtoDaPrevia(base({ photos: [] }))).toMatchObject({ imageUrl: null, imageAlt: null });
     const g = grp({ controlsImage: true, options: [opt('Grande')] });
     expect(produtoDaPrevia(base({ groups: [g] })).groups[0]!.options[0]!.imageUrl).toBeNull();
+  });
+
+  it('C240: a galeria da prévia recebe todas as fotos; a opção só se o grupo troca a foto', () => {
+    expect(produtoDaPrevia(base({ photos: [] })).photos).toEqual([]);
+    const fotos = [{ url: '/o.webp', alt: 'Banoffee' }];
+    const troca = grp({ controlsImage: true, options: [opt('Banoffee', { photos: fotos })] });
+    expect(produtoDaPrevia(base({ groups: [troca] })).groups[0]!.options[0]!.photos).toEqual(fotos);
+    const naoTroca = grp({ controlsImage: false, options: [opt('Banoffee', { photos: fotos })] });
+    expect(produtoDaPrevia(base({ groups: [naoTroca] })).groups[0]!.options[0]!.photos).toEqual([]);
   });
 });

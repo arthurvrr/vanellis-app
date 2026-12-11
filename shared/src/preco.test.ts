@@ -4,6 +4,8 @@ import {
   cardImage,
   cardPrice,
   formatBRL,
+  fotosDosDetalhes,
+  fotosParaPreCarregar,
   itemEstimate,
   missingGroups,
   pricePerUnit,
@@ -376,5 +378,51 @@ describe('withoutPrices (RF39)', () => {
     // Não altera o catálogo original.
     expect(p.basePrice).toBe(50);
     expect(tamanho.options[0]!.price).toBe(30);
+  });
+});
+
+describe('fotos dos detalhes (RN85; C238)', () => {
+  const p1 = { url: '/p1.jpg', alt: 'Inteira' };
+  const p2 = { url: '/p2.jpg', alt: null };
+  const b1 = { url: '/b1.jpg', alt: null };
+  const b2 = { url: '/b2.jpg', alt: 'Fatia de banoffee' };
+  const sabor = group({
+    id: 90,
+    name: 'Sabor',
+    controlsImage: true,
+    options: [
+      option({ id: 900, name: 'Banoffee', imageUrl: '/b1.jpg', photos: [b1, b2] }),
+      option({ id: 901, name: 'Limão', photos: [] }),
+    ],
+  });
+  const torta = (groups = [sabor]) => product({ photos: [p1, p2], groups });
+
+  it('sem opção escolhida, as fotos do produto, na ordem', () => {
+    expect(fotosDosDetalhes(torta(), {})).toEqual([p1, p2]);
+    expect(fotosDosDetalhes(torta(), { 90: [] })).toEqual([p1, p2]);
+  });
+
+  it('com a opção escolhida, as fotos dela', () => {
+    expect(fotosDosDetalhes(torta(), { 90: [900] })).toEqual([b1, b2]);
+  });
+
+  // "Foto em breve", e não as do produto, que dariam a entender que são daquela opção (RF98).
+  it('opção escolhida sem fotos: nenhuma foto', () => {
+    expect(fotosDosDetalhes(torta(), { 90: [901] })).toEqual([]);
+  });
+
+  it('grupo que não troca a foto não muda as fotos', () => {
+    expect(fotosDosDetalhes(torta([{ ...sabor, controlsImage: false }]), { 90: [900] })).toEqual([p1, p2]);
+  });
+
+  it('usa o grupo que troca a foto mesmo que não seja o primeiro', () => {
+    const tamanho = group({ id: 91, name: 'Tamanho', options: [option({ id: 910, name: 'P', photos: [p2] })] });
+    expect(fotosDosDetalhes(torta([tamanho, sabor]), { 91: [910], 90: [900] })).toEqual([b1, b2]);
+  });
+
+  it('pré-carrega as fotos das opções do grupo que troca a foto, e só delas', () => {
+    const tamanho = group({ id: 91, name: 'Tamanho', options: [option({ id: 910, name: 'P', photos: [p2] })] });
+    expect(fotosParaPreCarregar(torta([tamanho, sabor]))).toEqual(['/b1.jpg', '/b2.jpg']);
+    expect(fotosParaPreCarregar(torta([tamanho]))).toEqual([]);
   });
 });

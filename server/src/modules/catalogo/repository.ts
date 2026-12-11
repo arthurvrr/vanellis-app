@@ -100,6 +100,9 @@ export async function specialMenus(db: DB, now: string, agenda?: AgendaInput): P
  * sem nenhuma data aberta não sai do servidor, nem os seus produtos (RN17, RN18, RN63); quem já
  * tinha um item dele no carrinho é avisado para tirá-lo (C71, RN64).
  */
+/** Foto da galeria como o site recebe: só o endereço e o texto. */
+const foto = (f: { url: string; alt: string | null }) => ({ url: f.url, alt: f.alt });
+
 export async function getCatalogo(db: DB, now: string): Promise<CatalogoDTO> {
   const { input } = await getAgendaInput(db);
   const especiais = await specialMenus(db, now, input);
@@ -142,14 +145,14 @@ export async function getCatalogo(db: DB, now: string): Promise<CatalogoDTO> {
   const rows = await db.query.product.findMany({
     orderBy: [asc(product.id)],
     with: {
-      // O site ainda mostra só a foto principal (RF76, primeira parte): a de menor posição.
-      photos: { orderBy: [asc(productPhoto.position), asc(productPhoto.id)], limit: 1 },
+      // Todas as fotos, na ordem: a primeira é a do card, e todas vão para a galeria (RN85).
+      photos: { orderBy: [asc(productPhoto.position), asc(productPhoto.id)] },
       groups: {
         orderBy: [asc(optionGroup.position), asc(optionGroup.id)],
         with: {
           options: {
             orderBy: [asc(option.position), asc(option.id)],
-            with: { photos: { orderBy: [asc(optionPhoto.position), asc(optionPhoto.id)], limit: 1 } },
+            with: { photos: { orderBy: [asc(optionPhoto.position), asc(optionPhoto.id)] } },
           },
         },
       },
@@ -165,6 +168,7 @@ export async function getCatalogo(db: DB, now: string): Promise<CatalogoDTO> {
     description: p.description,
     imageUrl: p.photos[0]?.url ?? null,
     imageAlt: p.photos[0]?.alt ?? null,
+    photos: p.photos.map(foto),
     saleUnit: p.saleUnit as SaleUnit,
     basePrice: num(p.basePrice),
     weightMinKg: num(p.weightMinKg),
@@ -186,6 +190,8 @@ export async function getCatalogo(db: DB, now: string): Promise<CatalogoDTO> {
         pdvCode: o.pdvCode,
         description: o.description,
         imageUrl: o.photos[0]?.url ?? null,
+        // A galeria só troca pelas fotos da opção no grupo que troca a foto (RN85).
+        photos: g.controlsImage ? o.photos.map(foto) : [],
         priceMode: o.priceMode as PriceMode | null,
         price: num(o.price),
         weightMinKg: num(o.weightMinKg),

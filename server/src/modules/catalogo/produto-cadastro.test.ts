@@ -357,6 +357,30 @@ describe('Várias fotos por produto e por opção (RF76, RN86; C229–C234)', ()
     expect(await existe(urls[0]!)).toBe(false);
   });
 
+  it('C236, C238: o site recebe todas as fotos, na ordem, com o texto; as da opção só no grupo que troca a foto', async () => {
+    const urls = [await enviarFoto(), await enviarFoto(), await enviarFoto(), await enviarFoto()];
+    const t = torta();
+    const comFotos = (controlsImage: boolean) => ({
+      ...t.groups[0]!,
+      controlsImage,
+      options: t.groups[0]!.options.map((o, i) => (i === 0 ? { ...o, photos: fotos([urls[2]!, urls[3]!], (j) => (j ? 'Fatia' : null)) } : o)),
+    });
+    const id = await criar({ ...t, photos: fotos([urls[0]!, urls[1]!], (i) => (i ? null : 'Inteira')), groups: [comFotos(true)] });
+    const p = await noSite(id);
+    expect(p.photos).toEqual([
+      { url: urls[0], alt: 'Inteira' },
+      { url: urls[1], alt: null },
+    ]);
+    expect(p.groups[0].options[0].photos).toEqual([
+      { url: urls[2], alt: null },
+      { url: urls[3], alt: 'Fatia' },
+    ]);
+    expect(p.groups[0].options[1].photos).toEqual([]);
+
+    await op('PUT', `/api/painel/catalogo/produtos/${id}`, { ...(await cadastro(id)), groups: [comFotos(false)] });
+    expect((await noSite(id)).groups[0].options[0].photos).toEqual([]);
+  });
+
   it('C234: o servidor recusa 6 fotos no produto ou 4 numa opção, sem gravar nada', async () => {
     const seis = fotos(Array.from({ length: 6 }, (_, i) => `/api/imagens/${i + 1}`));
     const produto = await op('POST', '/api/painel/catalogo/produtos', { ...coxinha(), photos: seis });

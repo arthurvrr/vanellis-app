@@ -1,0 +1,86 @@
+/* Galeria dos detalhes do produto (RF76, RN85; C236–C239). Usada pelo site e pela prévia do
+   editor do painel (previa.css a importa): só estrutura, as cores vêm de quem usa. */
+
+.galeria__palco {
+  /* Deslizar para os lados troca a foto; rolar a página para cima e para baixo continua valendo. */
+  touch-action: pan-y;
+  user-select: none;
+}
+.galeria__img {
+  animation: galeria-esmaecer 0.25s ease;
+}
+@keyframes galeria-esmaecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .galeria__img {
+    animation: none;
+  }
+}
+
+.galeria__marcadores {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem 0;
+}
+.galeria__marcador {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.galeria__marcador img {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.galeria__marcador[aria-current='true'] {
+  border-color: currentColor;
+  opacity: 1;
+}
+.galeria__marcador:hover {
+  opacity: 1;
+}
+
+/* Celular, ou qualquer tela sem mouse: pontinhos no lugar das miniaturas, e deslizar troca a foto. */
+@media not ((hover: hover) and (pointer: fine)) {
+  .galeria__marcadores {
+    gap: 0.15rem;
+    padding-top: 0.35rem;
+  }
+  .galeria__marcador {
+    /* Área de toque confortável em volta do pontinho. */
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 0;
+    opacity: 1;
+  }
+  .galeria__marcador::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.3;
+  }
+  .galeria__marcador[aria-current='true']::before {
+    opacity: 1;
+  }
+  .galeria__marcador img {
+    display: none;
+  }
+}
