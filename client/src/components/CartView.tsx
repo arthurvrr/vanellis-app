@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useCart } from '../lib/cart';
 import { QuantityStepper } from './QuantityStepper';
+import { EtapasDoPedido } from './EtapasDoPedido';
 import { Photo } from './Photo';
 
 // Tela 2 do cliente: itens do carrinho e total estimado (RF03, RF27). O cliente confere e
@@ -48,6 +49,7 @@ export function CartView({
 
   return (
     <section className="cart" aria-labelledby="cart-title">
+      {valid.length > 0 && <EtapasDoPedido atual="Carrinho" />}
       <div className="cart__top">
         <button type="button" className="link" onClick={onBack}>
           ← Continuar escolhendo

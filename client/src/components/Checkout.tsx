@@ -34,6 +34,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchConfiguracoes, fetchDisponibilidade } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { useCheckoutDraft, type AddressTouched, type Modo, type Pickup, type Touched } from '../lib/checkoutDraft';
+import { EtapasDoPedido } from './EtapasDoPedido';
 import { PickupCalendar } from './PickupCalendar';
 
 // Tela 3 do cliente: retirada, dados do cliente, avisos e envio pelo WhatsApp
@@ -236,6 +237,7 @@ export function CheckoutView({
 
   return (
     <section ref={raiz} className="cart" aria-labelledby="checkout-title">
+      <EtapasDoPedido atual="Retirada" onVoltar={onBack} />
       <div className="cart__top">
         <button type="button" className="link" onClick={onBack}>
           ← Voltar ao carrinho
