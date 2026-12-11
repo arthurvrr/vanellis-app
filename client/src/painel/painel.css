@@ -2865,18 +2865,45 @@ button.prow__editar {
   font-size: 0.7rem;
   font-weight: 600;
 }
-.fotos__acoes {
-  display: inline-flex;
+/* A foto se arrasta para mudar de lugar (C235): o cursor de mão avisa, e o dedo não rola a página
+   enquanto arrasta. A que está saindo fica apagada; a que vai ceder o lugar ganha um contorno. */
+.fotos__quadro {
+  cursor: grab;
+  touch-action: none;
+  border-radius: 12px;
 }
-.fotos__acoes .seta-simples {
-  width: 2.25rem;
-  height: 2.25rem;
+.fotos__quadro:active {
+  cursor: grabbing;
+}
+.fotos__quadro:focus-visible {
+  outline: 2px solid var(--p-texto);
+  outline-offset: 2px;
+}
+.fotos__item--arrastando .fotos__quadro {
+  opacity: 0.45;
+}
+.fotos__item--alvo .fotos__img {
+  outline: 2px dashed var(--p-texto);
+  outline-offset: 2px;
+}
+/* O × de tirar: etiqueta redonda no canto de cima da foto. */
+.fotos__tirar {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--p-superficie);
+  color: var(--p-texto);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
   font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
 }
-.fotos__acoes .seta-simples:disabled {
-  visibility: hidden;
-}
-.fotos__acoes .fotos__tirar:hover {
+.fotos__tirar:hover {
   color: var(--p-perigo);
 }
 .fotos__alt {

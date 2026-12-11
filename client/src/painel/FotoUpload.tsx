@@ -1,5 +1,5 @@
 import { moverFoto, type PhotoForm } from '@vanellis/shared';
-import { useState } from 'react';
+import { useId, useRef, useState, type PointerEvent as PointerEventReact } from 'react';
 import { enviaFoto } from './api';
 
 // Envio de foto pelo painel: o navegador reduz a foto (api.ts, enviaFoto), o servidor converte
@@ -130,9 +130,10 @@ export function FotoMiniatura({
 }
 
 /**
- * Várias fotos do produto ou da opção (RF76): a primeira é a principal (RN86). Setas movem cada
- * foto para a esquerda ou a direita, o × tira a foto, e cada uma tem o seu texto alternativo.
- * Com o máximo atingido, o envio some e a dica diz o limite.
+ * Várias fotos do produto ou da opção (RF76): a primeira é a principal (RN86). A foto muda de lugar
+ * arrastando com o mouse (ou o dedo) até a posição de outra; pelo teclado, com a foto em foco, as
+ * setas ← e → a movem (C235). O × no canto de cima tira a foto, e cada uma tem o seu texto
+ * alternativo. Com o máximo atingido, o envio some e a dica diz o limite.
  */
 export function FotosEditor({
   fotos,
@@ -155,56 +156,104 @@ export function FotosEditor({
   onBusy?: (busy: boolean) => void;
 }) {
   const { enviando, enviar } = useEnvioFoto(onAdd, onError, onBusy);
+  const instrucao = useId();
+  // Arraste em andamento: de qual foto saiu, sobre qual está agora e onde o ponteiro apertou.
+  const [arraste, setArraste] = useState<{ de: number; alvo: number } | null>(null);
+  const inicio = useRef<{ de: number; x: number; y: number; ativo: boolean } | null>(null);
+
+  const mover = (de: number, para: number) => onChange((lista) => moverFoto(lista, de, para));
+
+  // Qual foto está embaixo do ponteiro (null: fora de qualquer foto).
+  const fotoEm = (x: number, y: number): number | null => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-foto]');
+    return el ? Number(el.dataset.foto) : null;
+  };
+
+  const apertar = (i: number) => (e: PointerEventReact<HTMLElement>) => {
+    if (e.button !== 0) return;
+    inicio.current = { de: i, x: e.clientX, y: e.clientY, ativo: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const arrastar = (e: PointerEventReact<HTMLElement>) => {
+    const ini = inicio.current;
+    if (!ini) return;
+    // Só vira arraste depois de alguns pixels: um toque parado não mexe em nada.
+    if (!ini.ativo && Math.hypot(e.clientX - ini.x, e.clientY - ini.y) < 5) return;
+    ini.ativo = true;
+    const alvo = fotoEm(e.clientX, e.clientY);
+    setArraste({ de: ini.de, alvo: alvo ?? ini.de });
+  };
+  const soltar = (e: PointerEventReact<HTMLElement>) => {
+    const ini = inicio.current;
+    inicio.current = null;
+    setArraste(null);
+    if (!ini?.ativo) return;
+    const alvo = fotoEm(e.clientX, e.clientY);
+    if (alvo !== null && alvo !== ini.de) mover(ini.de, alvo);
+  };
+  const cancelar = () => {
+    inicio.current = null;
+    setArraste(null);
+  };
+
   return (
     <div className="fotos">
+      <p id={instrucao} className="sr-only">
+        Arraste a foto para mudar de lugar, ou use as setas para a esquerda e para a direita.
+      </p>
       <ul className="fotos__lista" aria-label={`Fotos de ${nome}`}>
-        {fotos.map((f, i) => (
-          <li key={`${f.url}-${i}`} className="fotos__item">
-            <span className="fotos__quadro">
-              <img className="thumb fotos__img" src={f.url} alt="" />
-              {i === 0 && <span className="fotos__principal">Principal</span>}
-            </span>
-            <span className="fotos__acoes">
-              <button
-                type="button"
-                className="seta-simples"
-                aria-label={`Mover a foto ${i + 1} para a esquerda`}
-                disabled={i === 0}
-                onClick={() => onChange((lista) => moverFoto(lista, i, i - 1))}
+        {fotos.map((f, i) => {
+          const classes = ['fotos__item'];
+          if (arraste?.de === i) classes.push('fotos__item--arrastando');
+          else if (arraste?.alvo === i) classes.push('fotos__item--alvo');
+          return (
+            // A chave é a foto, não a posição: ao mudar de lugar, a mesma foto continua em foco.
+            <li key={f.url} className={classes.join(' ')}>
+              <span
+                className="fotos__quadro"
+                data-foto={i}
+                role="button"
+                tabIndex={0}
+                aria-label={`Foto ${i + 1}`}
+                aria-describedby={instrucao}
+                onPointerDown={apertar(i)}
+                onPointerMove={arrastar}
+                onPointerUp={soltar}
+                onPointerCancel={cancelar}
+                onKeyDown={(e) => {
+                  const para = e.key === 'ArrowLeft' ? i - 1 : e.key === 'ArrowRight' ? i + 1 : null;
+                  if (para === null) return;
+                  e.preventDefault();
+                  mover(i, para);
+                }}
               >
-                ←
-              </button>
-              <button
-                type="button"
-                className="seta-simples"
-                aria-label={`Mover a foto ${i + 1} para a direita`}
-                disabled={i === fotos.length - 1}
-                onClick={() => onChange((lista) => moverFoto(lista, i, i + 1))}
-              >
-                →
-              </button>
-              <button
-                type="button"
-                className="seta-simples fotos__tirar"
-                aria-label={`Tirar a foto ${i + 1}`}
-                onClick={() => onChange((lista) => lista.filter((_, j) => j !== i))}
-              >
-                ×
-              </button>
-            </span>
-            <input
-              className="fotos__alt"
-              aria-label={`Texto alternativo da foto ${i + 1}`}
-              placeholder="O que aparece na foto"
-              maxLength={200}
-              value={f.alt ?? ''}
-              onChange={(e) => {
-                const alt = e.target.value || null;
-                onChange((lista) => lista.map((x, j) => (j === i ? { ...x, alt } : x)));
-              }}
-            />
-          </li>
-        ))}
+                <img className="thumb fotos__img" src={f.url} alt="" draggable={false} />
+                {i === 0 && <span className="fotos__principal">Principal</span>}
+                <button
+                  type="button"
+                  className="fotos__tirar"
+                  aria-label={`Tirar a foto ${i + 1}`}
+                  // O × não começa um arraste.
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => onChange((lista) => lista.filter((_, j) => j !== i))}
+                >
+                  ×
+                </button>
+              </span>
+              <input
+                className="fotos__alt"
+                aria-label={`Texto alternativo da foto ${i + 1}`}
+                placeholder="O que aparece na foto"
+                maxLength={200}
+                value={f.alt ?? ''}
+                onChange={(e) => {
+                  const alt = e.target.value || null;
+                  onChange((lista) => lista.map((x, j) => (j === i ? { ...x, alt } : x)));
+                }}
+              />
+            </li>
+          );
+        })}
         {fotos.length < max && (
           <li className="fotos__item">
             <label className="fotos__nova">
@@ -228,7 +277,7 @@ export function FotosEditor({
       </ul>
       <p className="field__help">
         {fotos.length >= max ? `Máximo de ${max} fotos.` : `Até ${max} fotos.`} A primeira é a principal, a que aparece no
-        cardápio.
+        cardápio. Arraste uma foto para mudar a ordem.
       </p>
     </div>
   );
