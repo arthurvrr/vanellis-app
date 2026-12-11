@@ -195,14 +195,9 @@ body {
   font-weight: normal;
   color: var(--texto-suave);
 }
-/* Grupo que falta escolher, depois de apertar Adicionar (RN96): borda e fundo em vermelho claro,
-   a frase embaixo e um balanço curto. Com "reduzir movimento", só o destaque. */
-.group--falta {
-  margin: -0.5rem;
-  padding: 0.5rem;
-  border: 1px solid var(--erro);
-  border-radius: 12px;
-  background: var(--perigo-fundo);
+/* Grupo que falta escolher, depois de apertar Adicionar (RN96): os botões das opções balançam
+   uma vez e a frase aparece embaixo. Com "reduzir movimento", só a frase. */
+.group--falta .group__options {
   animation: balanco 0.35s ease-in-out;
 }
 .group__falta {
@@ -226,7 +221,7 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .group--falta {
+  .group--falta .group__options {
     animation: none;
   }
 }

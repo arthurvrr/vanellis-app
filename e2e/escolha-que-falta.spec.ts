@@ -29,7 +29,7 @@ test('C217: Adicionar fica ativo e cinza enquanto falta o tamanho, verde quando 
   await expect(detalhe.getByText('Escolha: Tamanho')).toHaveCount(0);
 });
 
-test('C218, C219: apertar sem tamanho destaca o grupo sem rolar; escolher apaga o destaque e adiciona', async ({ page }) => {
+test('C218, C219: apertar sem tamanho balança as opções e mostra a frase, sem rolar; escolher apaga a frase e adiciona', async ({ page }) => {
   const detalhe = await abrirTorta(page);
   const grupo = detalhe.getByRole('group', { name: /Tamanho/ });
   const adicionar = detalhe.getByRole('button', { name: 'Adicionar', exact: true });
@@ -42,7 +42,11 @@ test('C218, C219: apertar sem tamanho destaca o grupo sem rolar; escolher apaga 
   await expect(grupo).toHaveClass(/group--falta/);
   await expect(grupo.getByText('Escolha uma opção de tamanho para continuar')).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'Escolha uma opção de tamanho para continuar' })).toBeVisible();
-  expect(await grupo.evaluate((e) => getComputedStyle(e).animationName)).toBe('balanco');
+  // Só os botões das opções balançam; o grupo não ganha borda nem fundo (revisto em 11/12/2026).
+  const opcoes = grupo.locator('.group__options');
+  expect(await opcoes.evaluate((e) => getComputedStyle(e).animationName)).toBe('balanco');
+  expect(await grupo.evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe('none');
+  expect(await grupo.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   await expect(page.getByText('Torta Macron adicionado ao carrinho')).toHaveCount(0);
   expect(await rolagem()).toEqual(antes);
 
@@ -58,14 +62,14 @@ test('C220: cada grupo mostra a pista do que pede', async ({ page }) => {
   await expect(detalhe.getByRole('group', { name: /Tamanho/ }).getByText('Obrigatório · escolha 1')).toBeVisible();
 });
 
-test('C221: com "reduzir movimento", o grupo é destacado sem balançar', async ({ page }) => {
+test('C221: com "reduzir movimento", só a frase, sem balançar', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const detalhe = await abrirTorta(page);
   const grupo = detalhe.getByRole('group', { name: /Tamanho/ });
   await detalhe.getByRole('button', { name: 'Adicionar', exact: true }).click();
   await expect(grupo).toHaveClass(/group--falta/);
   await expect(grupo.getByText('Escolha uma opção de tamanho para continuar')).toBeVisible();
-  expect(await grupo.evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
+  expect(await grupo.locator('.group__options').evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
 });
 
 test('C222: produto com prazo encerrado continua com o Adicionar desativado', async ({ page }) => {
