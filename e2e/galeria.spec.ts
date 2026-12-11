@@ -64,14 +64,16 @@ async function abrirDetalhe(page: Page) {
 const fotoGrande = (detalhe: Locator) => detalhe.locator('.galeria img.detail__img');
 const marcadores = (detalhe: Locator) => detalhe.getByRole('button', { name: /^Foto \d+ de \d+$/ });
 
-test('C236: no computador, as miniaturas trocam a foto, esmaecendo; com reduzir movimento, na hora', async ({ page }) => {
+test('C236: no computador, os pontinhos trocam a foto, esmaecendo; com reduzir movimento, na hora', async ({ page }) => {
   await comGaleria(page, 3, async ({ produto }) => {
     const detalhe = await abrirDetalhe(page);
     await expect(fotoGrande(detalhe)).toHaveAttribute('src', produto[0]!);
     await expect(fotoGrande(detalhe)).toHaveAttribute('alt', 'Torta inteira');
     await expect(marcadores(detalhe)).toHaveCount(3);
-    // No computador, os marcadores são as miniaturas das fotos.
-    await expect(marcadores(detalhe).nth(2).locator('img')).toHaveAttribute('src', produto[2]!);
+    // Pontinhos também no computador: nenhuma miniatura das fotos.
+    await expect(detalhe.locator('.galeria__marcadores img')).toHaveCount(0);
+    const ponto = (await marcadores(detalhe).first().boundingBox())!;
+    expect(ponto.width).toBeLessThanOrEqual(32);
     await expect(marcadores(detalhe).first()).toHaveAttribute('aria-current', 'true');
 
     await detalhe.getByRole('button', { name: 'Foto 3 de 3' }).click();
@@ -91,15 +93,14 @@ test('C236: no computador, as miniaturas trocam a foto, esmaecendo; com reduzir 
 });
 
 test.describe('no celular', () => {
-  // Celular com toque: sem o mouse fino, os marcadores viram pontinhos.
+  // Celular com toque.
   test.use({ viewport: devices['Pixel 7'].viewport, hasTouch: true, isMobile: true });
 
-  test('C237: pontinhos no lugar das miniaturas; deslizar troca a foto', async ({ page }) => {
+  test('C237: pontinhos embaixo da foto; deslizar troca a foto', async ({ page }) => {
     await comGaleria(page, 3, async ({ produto }) => {
       const detalhe = await abrirDetalhe(page);
       await expect(marcadores(detalhe)).toHaveCount(3);
-      // Pontinhos: sem a miniatura da foto dentro.
-      await expect(marcadores(detalhe).first().locator('img')).toBeHidden();
+      await expect(detalhe.locator('.galeria__marcadores img')).toHaveCount(0);
       await expect(marcadores(detalhe).first()).toHaveAttribute('aria-current', 'true');
 
       const caixa = (await fotoGrande(detalhe).boundingBox())!;
@@ -145,7 +146,7 @@ test('C238: a opção escolhida mostra as fotos dela; sem fotos, "Foto em breve"
   });
 });
 
-test('C239: com uma foto só, nada de miniaturas', async ({ page }) => {
+test('C239: com uma foto só, sem pontinhos', async ({ page }) => {
   await comGaleria(page, 1, async ({ produto }) => {
     const detalhe = await abrirDetalhe(page);
     await expect(fotoGrande(detalhe)).toHaveAttribute('src', produto[0]!);

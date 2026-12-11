@@ -7,8 +7,8 @@ import './galeria.css';
 const DESLIZE = 40;
 
 /**
- * Galeria dos detalhes do produto (RF76, RN85): a foto grande e, com mais de uma foto, um marcador
- * por foto. No computador os marcadores são miniaturas; no celular, pontinhos, e deslizar a foto
+ * Galeria dos detalhes do produto (RF76, RN85): a foto grande e, com mais de uma foto, um pontinho
+ * por foto, no computador e no celular; tocar num pontinho mostra aquela foto, e deslizar a foto
  * troca para a vizinha. A troca esmaece em cerca de um quarto de segundo (instantânea com "reduzir
  * movimento"). Sem fotos, "Foto em breve" (RF98). Quem usa dá uma `key` que muda com a lista de
  * fotos: assim a galeria volta para a primeira quando a opção escolhida troca as fotos.
@@ -53,9 +53,7 @@ export function Galeria({ fotos, nome }: { fotos: FotoDTO[]; nome: string }) {
               aria-label={`Foto ${i + 1} de ${fotos.length}`}
               aria-current={i === atual ? 'true' : undefined}
               onClick={() => setAtual(i)}
-            >
-              <img src={f.url} alt="" draggable={false} />
-            </button>
+            />
           ))}
         </div>
       )}
