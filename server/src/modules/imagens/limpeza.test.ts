@@ -56,12 +56,15 @@ describe('limpeza das fotos sem uso (B02)', () => {
     expect(await restantes()).toEqual([recente, noLimite].sort());
   });
 
-  it('guarda as fotos em uso: do produto, de uma opção e da capa de um cardápio', async () => {
+  it('guarda as fotos em uso: do produto, de uma opção, da capa e da abertura de um cardápio', async () => {
     const doProduto = await foto(48);
     const daOpcao = await foto(48);
     const daCapa = await foto(48);
+    const daAbertura = await foto(48);
     const solta = await foto(48);
-    await app.db.insert(category).values({ name: 'Doces', slug: 'doces', position: 0, coverImageUrl: daCapa });
+    await app.db
+      .insert(category)
+      .values({ name: 'Doces', slug: 'doces', position: 0, coverImageUrl: daCapa, openingImageUrl: daAbertura });
     const [p] = await inserirProdutos(app.db, [{ name: 'Torta', saleUnit: 'UN' }]);
     await app.db.insert(productPhoto).values({ productId: p!.id, url: doProduto });
     const [g] = await app.db.insert(optionGroup).values({ productId: p!.id, name: 'Sabor' }).returning();
@@ -69,7 +72,7 @@ describe('limpeza das fotos sem uso (B02)', () => {
     await app.db.insert(optionPhoto).values({ optionId: o!.id, url: daOpcao });
 
     expect(await limparFotosOrfas(db, AGORA)).toBe(1);
-    expect(await restantes()).toEqual([doProduto, daOpcao, daCapa].sort());
+    expect(await restantes()).toEqual([doProduto, daOpcao, daCapa, daAbertura].sort());
     expect(await restantes()).not.toContain(solta);
   });
 

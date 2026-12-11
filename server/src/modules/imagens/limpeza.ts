@@ -28,6 +28,7 @@ export async function limparFotosOrfas(db: DB, agora: Date): Promise<number> {
         ninguemUsa(productPhoto.url, productPhoto),
         ninguemUsa(optionPhoto.url, optionPhoto),
         ninguemUsa(category.coverImageUrl, category),
+        ninguemUsa(category.openingImageUrl, category),
       ),
     )
     .returning({ id: storedImage.id });

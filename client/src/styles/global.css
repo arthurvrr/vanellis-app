@@ -1218,6 +1218,42 @@ body {
 }
 
 /* ---------- Cardápio: título da categoria e cards leves ---------- */
+/* Foto de abertura da aba (RF102, RN98; C241–C243): larga, acima do nome do cardápio, e esmaece
+   ao trocar de aba. */
+.abertura {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0.75rem auto 0.5rem;
+  padding: 0 1rem;
+  box-sizing: border-box;
+}
+.abertura__img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  object-fit: cover;
+  border-radius: var(--raio-card);
+  animation: abertura-esmaecer 0.25s ease;
+}
+/* No computador, mais baixa: a grade dos produtos continua aparecendo sem rolar. */
+@media (min-width: 1024px) {
+  .abertura__img {
+    aspect-ratio: 5 / 1;
+  }
+}
+@keyframes abertura-esmaecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .abertura__img {
+    animation: none;
+  }
+}
 .menu-intro {
   padding: 0.25rem 1rem 0.75rem;
 }

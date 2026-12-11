@@ -1,6 +1,7 @@
-import { menuGroups, visibleCategories, type CatalogoDTO, type ProductDTO } from '@vanellis/shared';
+import { fotoDeAbertura, menuGroups, visibleCategories, type CatalogoDTO, type ProductDTO } from '@vanellis/shared';
 import { marca } from './marca/marca';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { AberturaDaAba } from './components/AberturaDaAba';
 import { AnnouncementBar } from './components/AnnouncementBar';
 import { CartView } from './components/CartView';
 import { ContactIcons } from './components/ContactIcons';
@@ -183,6 +184,7 @@ export function App() {
     <>
       {header}
       <FolderTabs categorias={catalogo.categorias} activeId={categoria?.id ?? null} onSelect={goMenu} />
+      {categoria && <AberturaDaAba src={fotoDeAbertura(catalogo, categoria)} />}
       {catalogo.pricesHidden && (
         <p className="menu-notice" role="note">
           Os preços estão sendo atualizados. A padaria informa os valores na confirmação do pedido.

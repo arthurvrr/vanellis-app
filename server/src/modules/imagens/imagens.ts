@@ -1,7 +1,7 @@
 // Recebe a foto enviada pelo painel, reduz e converte para WebP e guarda no banco (RN56).
 // As fotos são servidas em /api/imagens/<id>, com cache longo: uma foto nova ganha outro id.
 
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import { Router, raw } from 'express';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -62,13 +62,17 @@ export async function deleteStoredImage(db: DB, url: string | null | undefined):
   await db.delete(storedImage).where(eq(storedImage.id, id));
 }
 
-/** Algum produto, opção ou capa de categoria ainda aponta para esta foto? */
+/** Algum produto, opção, capa ou abertura de categoria ainda aponta para esta foto? */
 async function photoInUse(db: DB, url: string): Promise<boolean> {
   const [p] = await db.select({ id: productPhoto.id }).from(productPhoto).where(eq(productPhoto.url, url)).limit(1);
   if (p) return true;
   const [o] = await db.select({ id: optionPhoto.id }).from(optionPhoto).where(eq(optionPhoto.url, url)).limit(1);
   if (o) return true;
-  const [c] = await db.select({ id: category.id }).from(category).where(eq(category.coverImageUrl, url)).limit(1);
+  const [c] = await db
+    .select({ id: category.id })
+    .from(category)
+    .where(or(eq(category.coverImageUrl, url), eq(category.openingImageUrl, url)))
+    .limit(1);
   return c !== undefined;
 }
 

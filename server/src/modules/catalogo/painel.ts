@@ -56,6 +56,7 @@ const categoriaBody = z.object({
     .nullable()
     .default(null),
   coverImageUrl: photoUrl.default(null),
+  openingImageUrl: photoUrl.default(null),
 });
 /** Início e datas do cardápio especial; `null` volta a ser categoria regular. O fim vem do prazo das datas (RF60). */
 const especialBody = z
@@ -136,6 +137,7 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
         slug: c.slug,
         description: c.description,
         coverImageUrl: c.coverImageUrl,
+        openingImageUrl: c.openingImageUrl,
         productCount: (ordens.get(c.id) ?? []).length,
         productIds: ordens.get(c.id) ?? [],
         sections: secoes.get(c.id) ?? [],
@@ -177,7 +179,7 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
     if (!sp.success) return fail(res, 400, firstIssue(sp.error));
     const problema = sp.data ? specialMenuProblem(sp.data) : null;
     if (problema) return fail(res, 400, problema);
-    const { name, description, coverImageUrl } = parsed.data;
+    const { name, description, coverImageUrl, openingImageUrl } = parsed.data;
     if (await nameTaken(name)) return fail(res, 409, `Já existe a categoria "${name}"`);
     const [last] = await db
       .select({ max: sql<number>`coalesce(max(${category.position}), -1)` })
@@ -187,6 +189,7 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
       slug: await uniqueSlug(name),
       description,
       coverImageUrl,
+      openingImageUrl,
       position: Number(last?.max ?? -1) + 1,
       ...specialColumns(sp.data ?? null),
     });
@@ -200,7 +203,11 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
     if (!parsed.success) return fail(res, 400, firstIssue(parsed.error));
     const [atual] = await db.select().from(category).where(eq(category.id, id)).limit(1);
     if (!atual) return fail(res, 404, 'Categoria não encontrada');
-    const patch = parsed.data;
+    // Só os campos enviados: o padrão `null` das fotos não pode apagar a capa ou a abertura de
+    // quem mandou só o nome.
+    const patch = Object.fromEntries(
+      Object.entries(parsed.data).filter(([k]) => k in req.body),
+    ) as Partial<typeof parsed.data>;
     // `special` ausente = não mexe; null = volta a ser regular (C70, C72).
     const sp = especialBody.optional().safeParse(req.body.special);
     if (!sp.success) return fail(res, 400, firstIssue(sp.error));
@@ -209,8 +216,12 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
     if (patch.name && (await nameTaken(patch.name, id))) return fail(res, 409, `Já existe a categoria "${patch.name}"`);
     const set = { ...patch, ...(sp.data !== undefined ? specialColumns(sp.data) : {}) };
     if (Object.keys(set).length) await db.update(category).set(set).where(eq(category.id, id));
+    // Foto trocada ou tirada sai do banco, se nada mais a usa (a mesma pode ser capa e abertura).
     if (patch.coverImageUrl !== undefined && patch.coverImageUrl !== atual.coverImageUrl) {
       await deleteStoredImage(db, atual.coverImageUrl);
+    }
+    if (patch.openingImageUrl !== undefined && patch.openingImageUrl !== atual.openingImageUrl) {
+      await deleteStoredImage(db, atual.openingImageUrl);
     }
     res.json(await listCategorias());
   });
@@ -249,6 +260,7 @@ export function catalogoPainelRouter(db: DB, now: () => string) {
       await tx.delete(category).where(eq(category.id, id));
     });
     await deleteStoredImage(db, cat.coverImageUrl);
+    await deleteStoredImage(db, cat.openingImageUrl);
     res.json(await listCategorias());
   });
 
