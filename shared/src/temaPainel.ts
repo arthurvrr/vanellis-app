@@ -19,7 +19,8 @@ export function modoEfetivo(modo: ModoPainel, aparelhoEscuro: boolean): 'claro' 
   return aparelhoEscuro ? 'escuro' : 'claro';
 }
 
-function canais(cor: string): [number, number, number] {
+/** Os três canais (0–255) de uma cor #rgb ou #rrggbb. */
+export function canaisDaCor(cor: string): [number, number, number] {
   const hex = cor.trim();
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex);
   if (!m) throw new Error(`Cor inválida: ${cor}`);
@@ -29,7 +30,7 @@ function canais(cor: string): [number, number, number] {
 
 /** Luminância relativa do WCAG 2: cada canal linearizado pela curva sRGB, com pesos diferentes. */
 function luminancia(cor: string): number {
-  const [r, g, b] = canais(cor).map((c) => {
+  const [r, g, b] = canaisDaCor(cor).map((c) => {
     const s = c / 255;
     // Stryker disable next-line EqualityOperator: equivalente, nenhum canal inteiro (0–255) cai exatamente em 0,04045
     return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;

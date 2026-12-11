@@ -1,5 +1,6 @@
 import { productsOf, statusLabel, type CatalogoDTO } from '@vanellis/shared';
 import { useLoja } from '../lib/useLoja';
+import { marca } from '../marca/marca';
 import { Photo } from './Photo';
 
 // Entrada do site: conduz o cliente ao cardápio aos poucos, em vez de abrir direto na grade
@@ -14,10 +15,10 @@ export function HomeView({ catalogo, onCategory }: { catalogo: CatalogoDTO; onCa
       <section className="hero" aria-labelledby="hero-title">
         <img
           className="hero__img"
-          src="/images/destaque/salgados-1600.webp"
-          srcSet="/images/destaque/salgados-800.webp 800w, /images/destaque/salgados-1600.webp 1600w"
+          src={marca.fotoDeDestaque.src}
+          srcSet={marca.fotoDeDestaque.srcSet}
           sizes="(min-width: 900px) 55vw, 100vw"
-          alt="Bandeja de salgados da Vanellis"
+          alt={marca.fotoDeDestaque.alt}
         />
         <div className="hero__content">
           {loja && (

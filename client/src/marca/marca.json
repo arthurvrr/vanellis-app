@@ -1,0 +1,20 @@
+{
+  "id": "vanellis",
+  "nome": "Vanellis",
+  "titulo": "Vanellis Padaria e Confeitaria",
+  "cores": {
+    "destaque": "#82652f",
+    "apoio": "#d9b167",
+    "fundo": "#fbf6ec",
+    "texto": "#3b2f1c"
+  },
+  "ajustes": {},
+  "fontes": {
+    "texto": "LouisGeorgeCafe",
+    "titulo": "Fraunces Variable"
+  },
+  "raioDoCard": "16px",
+  "fotoDeDestaque": {
+    "alt": "Bandeja de salgados da Vanellis"
+  }
+}

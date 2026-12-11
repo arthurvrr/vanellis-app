@@ -7,10 +7,12 @@ import {
   type Selection,
 } from '@vanellis/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { marca } from '../marca/marca';
 
 // Carrinho guardado no navegador (RF04). Guarda só produto, escolhas e quantidade:
 // nome, preço e foto vêm sempre do catálogo atual. Dados do cliente nunca entram aqui (RN02).
-const STORAGE_KEY = 'vanellis:carrinho:v1';
+// A chave leva o id da marca, que não muda depois de no ar: assim não esvazia carrinhos (RN94).
+const STORAGE_KEY = `${marca.id}:carrinho:v1`;
 
 function load(): CartLine[] {
   try {

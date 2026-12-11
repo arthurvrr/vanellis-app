@@ -1,0 +1,18 @@
+/* Fontes da marca. Os nomes das famílias são os de marca.json ("fontes"). */
+@import '@fontsource-variable/fraunces';
+
+@font-face {
+  font-family: 'LouisGeorgeCafe';
+  src: url('./fontes/LouisGeorgeCafe.ttf') format('truetype');
+  font-weight: normal;
+}
+@font-face {
+  font-family: 'LouisGeorgeCafe';
+  src: url('./fontes/LouisGeorgeCafeBold.ttf') format('truetype');
+  font-weight: bold;
+}
+
+/* Ajustes de estilo só desta marca. */
+.header__logo {
+  text-transform: uppercase;
+}
