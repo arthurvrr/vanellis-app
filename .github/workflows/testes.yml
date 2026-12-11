@@ -4,8 +4,9 @@ name: CI
 
 on:
   push:
-    # `proxima`: a próxima versão, testada a cada push mas sem deploy (deploy.yml só publica a main).
-    branches: [main, proxima]
+    # `proxima`: a próxima versão; `cardapio`: a etapa 2 em paralelo, que volta para o `proxima`.
+    # Os dois são testados a cada push, mas sem deploy (deploy.yml só publica a main).
+    branches: [main, proxima, cardapio]
   pull_request:
   workflow_dispatch:
 
