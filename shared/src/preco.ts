@@ -1,7 +1,7 @@
 // Regras de preço do catálogo (RN23, RN25, RN27, RN49).
 // Funções puras: o site usa para exibir, o servidor poderá usar para validar.
 
-import type { OptionDTO, ProductDTO, Selection } from './catalogo';
+import type { FotoDTO, OptionDTO, ProductDTO, Selection } from './catalogo';
 
 export interface Range {
   min: number;
@@ -104,15 +104,34 @@ export function cardPrice(product: ProductDTO, selection: Selection): CardPrice 
   return { fromPrice: false, value: current, unit };
 }
 
+/** A opção escolhida no grupo que troca a foto, se houver. */
+function opcaoDaFoto(product: ProductDTO, selection: Selection) {
+  const group = product.groups.find((g) => g.controlsImage);
+  return group?.options.find((o) => o.id === selection[group.id]?.[0]);
+}
+
 /**
  * Foto do card: a da opção escolhida no grupo que controla a foto; antes da escolha, a do produto.
  * Opção escolhida sem foto própria fica sem foto (`null`, o site mostra "Foto em breve"): a foto do
  * produto ali daria a entender que é aquela opção (RF98).
  */
 export function cardImage(product: ProductDTO, selection: Selection): string | null {
-  const group = product.groups.find((g) => g.controlsImage);
-  const option = group?.options.find((o) => o.id === selection[group.id]?.[0]);
+  const option = opcaoDaFoto(product, selection);
   return option ? option.imageUrl : product.imageUrl;
+}
+
+/**
+ * Fotos da galeria dos detalhes (RN85): as da opção escolhida no grupo que troca a foto; antes da
+ * escolha, as do produto. Opção sem fotos fica sem nenhuma ("Foto em breve", RF98).
+ */
+export function fotosDosDetalhes(product: ProductDTO, selection: Selection): FotoDTO[] {
+  const option = opcaoDaFoto(product, selection);
+  return option ? option.photos : product.photos;
+}
+
+/** Fotos das opções que trocam a foto: carregadas ao abrir os detalhes, para a troca não piscar (RN85). */
+export function fotosParaPreCarregar(product: ProductDTO): string[] {
+  return product.groups.filter((g) => g.controlsImage).flatMap((g) => g.options.flatMap((o) => o.photos.map((f) => f.url)));
 }
 
 export function formatBRL(value: number): string {

@@ -1,10 +1,11 @@
 import {
   cannotAdd,
   cardEstimate,
-  cardImage,
   cardPrice,
   formatBRL,
   formatRange,
+  fotosDosDetalhes,
+  fotosParaPreCarregar,
   fraseDaFalta,
   HIDDEN_PRICE_LABEL,
   leadNotice,
@@ -14,8 +15,8 @@ import {
   type ProductDTO,
   type Selection,
 } from '@vanellis/shared';
-import { useState } from 'react';
-import { Photo } from './Photo';
+import { useEffect, useState } from 'react';
+import { Galeria } from './Galeria';
 import { useCart } from '../lib/cart';
 import { useToast } from '../lib/toast';
 import { QuantityStepper } from './QuantityStepper';
@@ -66,6 +67,12 @@ export function ProductDetailView({
   const impedido = !product.available || product.orderClosed === true;
   const destacados = tentativas > 0 ? faltando : [];
 
+  // As fotos das opções que trocam a foto já carregam ao abrir: a troca não pisca (RN85).
+  const preCarregar = fotosParaPreCarregar(product).join(' ');
+  useEffect(() => {
+    for (const url of preCarregar.split(' ').filter(Boolean)) new Image().src = url;
+  }, [preCarregar]);
+
   const toggle = (group: OptionGroupDTO, optionId: number) => {
     setSelection((prev) => {
       const current = prev[group.id] ?? [];
@@ -79,7 +86,7 @@ export function ProductDetailView({
   };
 
   const price = cardPrice(product, selection);
-  const image = cardImage(product, selection);
+  const fotos = fotosDosDetalhes(product, selection);
   const estimate = cardEstimate(product, selection, quantity);
   const chosenDescriptions = product.groups
     .flatMap((g) => g.options.filter((o) => selection[g.id]?.includes(o.id)))
@@ -88,7 +95,7 @@ export function ProductDetailView({
 
   return (
     <article className="detail">
-      <Photo src={image} className="detail__img" alt={product.imageAlt ?? product.name} />
+      <Galeria key={fotos.map((f) => f.url).join(' ')} fotos={fotos} nome={product.name} />
       <div className="card__body detail__body">
         <div className="card__head">
           <h2 className="card__name detail__name" id="detail-title">

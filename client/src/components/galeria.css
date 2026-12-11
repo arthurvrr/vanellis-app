@@ -1,0 +1,77 @@
+/* Galeria dos detalhes do produto (RF76, RN85; C236–C239). Usada pelo site e pela prévia do
+   editor do painel (previa.css a importa): só estrutura, as cores vêm de quem usa. */
+
+.galeria__palco {
+  /* Deslizar para os lados troca a foto; rolar a página para cima e para baixo continua valendo. */
+  touch-action: pan-y;
+  user-select: none;
+}
+.galeria__img {
+  animation: galeria-esmaecer 0.25s ease;
+}
+@keyframes galeria-esmaecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .galeria__img {
+    animation: none;
+  }
+}
+
+/* Um pontinho por foto, no computador e no celular, sobre a parte de baixo da própria foto; o da
+   foto à mostra fica cheio. Brancos com sombra, para aparecer sobre foto clara ou escura (cores fixas de cores.css; a
+   prévia do painel define as mesmas em previa.css). */
+.galeria {
+  position: relative;
+}
+.galeria__marcadores {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.35rem;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  padding: 0 0.75rem;
+  /* Fora dos pontinhos, o toque e o deslize chegam à foto. */
+  pointer-events: none;
+}
+.galeria__marcador {
+  /* Área de toque confortável em volta do pontinho. */
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.galeria__marcador::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: rgb(var(--branco-rgb));
+  box-shadow: 0 0 3px rgb(var(--preto-rgb) / 0.45);
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.galeria__marcador:hover::before {
+  opacity: 0.8;
+}
+.galeria__marcador[aria-current='true']::before {
+  opacity: 1;
+}
+.galeria__marcador:focus-visible {
+  outline: 2px solid rgb(var(--branco-rgb));
+  outline-offset: -2px;
+  border-radius: 50%;
+}

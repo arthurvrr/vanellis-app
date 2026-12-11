@@ -36,8 +36,9 @@ function grupo(g: GroupForm, gi: number, kg: boolean): OptionGroupDTO {
         name: o.name,
         pdvCode: g.hasPdv ? o.pdvCode : null,
         description: texto(o.description),
-        // O site ainda mostra só a foto principal (RF76, primeira parte).
+        // Fotos da opção só no grupo que troca a foto, como o site trata (RN85).
         imageUrl: g.controlsImage ? (o.photos[0]?.url ?? null) : null,
+        photos: g.controlsImage ? o.photos : [],
         priceMode: g.priceMode,
         price: g.priceMode ? valor(o.price) : null,
         weightMinKg: peso ? valor(o.weightMinKg) : null,
@@ -59,6 +60,7 @@ export function produtoDaPrevia(form: ProductForm): ProductDTO {
     description: texto(form.description),
     imageUrl: form.photos[0]?.url ?? null,
     imageAlt: form.photos[0]?.alt ?? null,
+    photos: form.photos,
     saleUnit: form.saleUnit,
     basePrice: valor(form.basePrice),
     weightMinKg: kg ? valor(form.weightMinKg) : null,

@@ -23,12 +23,21 @@ export interface CategoryDTO {
   sections?: MenuSection[];
 }
 
+/** Uma foto da galeria dos detalhes (RF76): o endereço e o texto alternativo, se houver. */
+export interface FotoDTO {
+  url: string;
+  alt: string | null;
+}
+
 export interface OptionDTO {
   id: number;
   name: string;
   pdvCode: string | null;
   description: string | null;
+  /** A foto principal da opção: a que o card e o carrinho mostram. */
   imageUrl: string | null;
+  /** Todas as fotos da opção, na ordem, para a galeria dos detalhes (RN85). */
+  photos: FotoDTO[];
   /** `replace` substitui o preço base, `add` soma, `null` não mexe no preço. */
   priceMode: PriceMode | null;
   price: number | null;
@@ -56,8 +65,11 @@ export interface ProductDTO {
   pdvCode: string | null;
   name: string;
   description: string | null;
+  /** A foto principal: a do card do cardápio (RN85). */
   imageUrl: string | null;
   imageAlt: string | null;
+  /** Todas as fotos do produto, na ordem, para a galeria dos detalhes (RN85). */
+  photos: FotoDTO[];
   saleUnit: SaleUnit;
   /** Preço por unidade ou por kg; nulo quando vem de uma opção `replace`. */
   basePrice: number | null;
