@@ -1,3 +1,4 @@
+import { moverFoto, type PhotoForm } from '@vanellis/shared';
 import { useState } from 'react';
 import { enviaFoto } from './api';
 
@@ -125,5 +126,110 @@ export function FotoMiniatura({
         </button>
       )}
     </span>
+  );
+}
+
+/**
+ * Várias fotos do produto ou da opção (RF76): a primeira é a principal (RN86). Setas movem cada
+ * foto para a esquerda ou a direita, o × tira a foto, e cada uma tem o seu texto alternativo.
+ * Com o máximo atingido, o envio some e a dica diz o limite.
+ */
+export function FotosEditor({
+  fotos,
+  max,
+  nome,
+  onChange,
+  onAdd,
+  onError,
+  onBusy,
+}: {
+  fotos: PhotoForm[];
+  max: number;
+  /** De quem são as fotos (produto ou opção), para os rótulos lidos pelos leitores de tela. */
+  nome: string;
+  /** Recebe a lista nova a partir da mais recente (vários cliques seguidos não se perdem). */
+  onChange: (fn: (fotos: PhotoForm[]) => PhotoForm[]) => void;
+  /** Foto nova que chegou do envio: entra no fim. */
+  onAdd: (url: string) => void;
+  onError: (e: unknown) => void;
+  onBusy?: (busy: boolean) => void;
+}) {
+  const { enviando, enviar } = useEnvioFoto(onAdd, onError, onBusy);
+  return (
+    <div className="fotos">
+      <ul className="fotos__lista" aria-label={`Fotos de ${nome}`}>
+        {fotos.map((f, i) => (
+          <li key={`${f.url}-${i}`} className="fotos__item">
+            <span className="fotos__quadro">
+              <img className="thumb fotos__img" src={f.url} alt="" />
+              {i === 0 && <span className="fotos__principal">Principal</span>}
+            </span>
+            <span className="fotos__acoes">
+              <button
+                type="button"
+                className="seta-simples"
+                aria-label={`Mover a foto ${i + 1} para a esquerda`}
+                disabled={i === 0}
+                onClick={() => onChange((lista) => moverFoto(lista, i, i - 1))}
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                className="seta-simples"
+                aria-label={`Mover a foto ${i + 1} para a direita`}
+                disabled={i === fotos.length - 1}
+                onClick={() => onChange((lista) => moverFoto(lista, i, i + 1))}
+              >
+                →
+              </button>
+              <button
+                type="button"
+                className="seta-simples fotos__tirar"
+                aria-label={`Tirar a foto ${i + 1}`}
+                onClick={() => onChange((lista) => lista.filter((_, j) => j !== i))}
+              >
+                ×
+              </button>
+            </span>
+            <input
+              className="fotos__alt"
+              aria-label={`Texto alternativo da foto ${i + 1}`}
+              placeholder="O que aparece na foto"
+              maxLength={200}
+              value={f.alt ?? ''}
+              onChange={(e) => {
+                const alt = e.target.value || null;
+                onChange((lista) => lista.map((x, j) => (j === i ? { ...x, alt } : x)));
+              }}
+            />
+          </li>
+        ))}
+        {fotos.length < max && (
+          <li className="fotos__item">
+            <label className="fotos__nova">
+              <span aria-hidden="true">+</span>
+              {enviando ? 'Enviando…' : 'Adicionar foto'}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+                disabled={enviando}
+                aria-label={`Adicionar foto de ${nome}`}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void enviar(file);
+                }}
+              />
+            </label>
+          </li>
+        )}
+      </ul>
+      <p className="field__help">
+        {fotos.length >= max ? `Máximo de ${max} fotos.` : `Até ${max} fotos.`} A primeira é a principal, a que aparece no
+        cardápio.
+      </p>
+    </div>
   );
 }

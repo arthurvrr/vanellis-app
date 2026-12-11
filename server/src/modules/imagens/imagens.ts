@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import type { DB } from '../../db/client';
 import { requireUser } from '../acesso/sessao';
-import { category, option, product } from '../catalogo/schema';
+import { category, optionPhoto, productPhoto } from '../catalogo/schema';
 import { storedImage } from './schema';
 import { validarParametros } from '../../http/validar';
 
@@ -64,9 +64,9 @@ export async function deleteStoredImage(db: DB, url: string | null | undefined):
 
 /** Algum produto, opção ou capa de categoria ainda aponta para esta foto? */
 async function photoInUse(db: DB, url: string): Promise<boolean> {
-  const [p] = await db.select({ id: product.id }).from(product).where(eq(product.imageUrl, url)).limit(1);
+  const [p] = await db.select({ id: productPhoto.id }).from(productPhoto).where(eq(productPhoto.url, url)).limit(1);
   if (p) return true;
-  const [o] = await db.select({ id: option.id }).from(option).where(eq(option.imageUrl, url)).limit(1);
+  const [o] = await db.select({ id: optionPhoto.id }).from(optionPhoto).where(eq(optionPhoto.url, url)).limit(1);
   if (o) return true;
   const [c] = await db.select({ id: category.id }).from(category).where(eq(category.coverImageUrl, url)).limit(1);
   return c !== undefined;

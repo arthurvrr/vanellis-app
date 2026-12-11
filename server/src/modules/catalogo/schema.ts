@@ -47,8 +47,6 @@ export const product = pgTable(
     pdvCode: varchar('pdv_code', { length: 20 }).unique(),
     name: varchar('name', { length: 100 }).notNull(),
     description: text('description'),
-    imageUrl: varchar('image_url', { length: 255 }),
-    imageAlt: text('image_alt'),
     saleUnit: varchar('sale_unit', { length: 2 }).notNull(),
     basePrice: numeric('base_price', { precision: 10, scale: 2 }),
     weightMinKg: numeric('weight_min_kg', { precision: 6, scale: 3 }),
@@ -150,7 +148,6 @@ export const option = pgTable(
     name: varchar('name', { length: 50 }).notNull(),
     pdvCode: varchar('pdv_code', { length: 20 }).unique(),
     description: text('description'),
-    imageUrl: varchar('image_url', { length: 255 }),
     priceMode: varchar('price_mode', { length: 7 }),
     price: numeric('price', { precision: 10, scale: 2 }),
     weightMinKg: numeric('weight_min_kg', { precision: 6, scale: 3 }),
@@ -166,6 +163,28 @@ export const option = pgTable(
   ],
 );
 
+/** Fotos do produto (RF76): a de menor posição é a principal (RN86); até 5, validado no painel. */
+export const productPhoto = pgTable('product_photo', {
+  id: serial('id').primaryKey(),
+  productId: integer('product_id')
+    .notNull()
+    .references(() => product.id, { onDelete: 'cascade' }),
+  url: varchar('url', { length: 255 }).notNull(),
+  alt: text('alt'),
+  position: integer('position').notNull().default(0),
+});
+
+/** Fotos da opção que troca a foto (RF76): até 3, validado no painel. */
+export const optionPhoto = pgTable('option_photo', {
+  id: serial('id').primaryKey(),
+  optionId: integer('option_id')
+    .notNull()
+    .references(() => option.id, { onDelete: 'cascade' }),
+  url: varchar('url', { length: 255 }).notNull(),
+  alt: text('alt'),
+  position: integer('position').notNull().default(0),
+});
+
 /** Modelo de produto: grupos copiados para o produto na criação (RF40). */
 export const productTemplate = pgTable('product_template', {
   id: serial('id').primaryKey(),
@@ -176,6 +195,15 @@ export const productTemplate = pgTable('product_template', {
 
 export const productRelations = relations(product, ({ many }) => ({
   groups: many(optionGroup),
+  photos: many(productPhoto),
+}));
+
+export const productPhotoRelations = relations(productPhoto, ({ one }) => ({
+  product: one(product, { fields: [productPhoto.productId], references: [product.id] }),
+}));
+
+export const optionPhotoRelations = relations(optionPhoto, ({ one }) => ({
+  option: one(option, { fields: [optionPhoto.optionId], references: [option.id] }),
 }));
 
 export const optionGroupRelations = relations(optionGroup, ({ one, many }) => ({
@@ -183,6 +211,7 @@ export const optionGroupRelations = relations(optionGroup, ({ one, many }) => ({
   options: many(option),
 }));
 
-export const optionRelations = relations(option, ({ one }) => ({
+export const optionRelations = relations(option, ({ one, many }) => ({
   group: one(optionGroup, { fields: [option.groupId], references: [optionGroup.id] }),
+  photos: many(optionPhoto),
 }));

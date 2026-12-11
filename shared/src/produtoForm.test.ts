@@ -4,6 +4,7 @@ import {
   emptyGroup,
   pdvWarning,
   emptyOption,
+  moverFoto,
   productFromTemplate,
   validateProduct,
   type GroupForm,
@@ -16,7 +17,7 @@ const base = (p: Partial<ProductForm> = {}): ProductForm => ({
   basePrice: 1.6,
   minQuantity: 25,
   pdvCode: '1001',
-  imageUrl: '/p.webp',
+  photos: [{ url: '/p.webp', alt: null }],
   ...p,
 });
 const opt = (name: string, o: Partial<ReturnType<typeof emptyOption>> = {}) => ({ ...emptyOption(), name, ...o });
@@ -33,7 +34,7 @@ describe('validação do cadastro de produto', () => {
   });
 
   it('sem código PDV e sem foto são só avisos', () => {
-    const r = validateProduct(base({ pdvCode: null, imageUrl: null }));
+    const r = validateProduct(base({ pdvCode: null, photos: [] }));
     expect(r.errors).toEqual([]);
     expect(r.warnings).toEqual(['Produto sem código PDV', 'Produto sem foto']);
   });
@@ -133,7 +134,7 @@ describe('formulários vazios e modelo de produto', () => {
     expect(emptyOption()).toEqual({
       name: '',
       description: null,
-      imageUrl: null,
+      photos: [],
       price: null,
       weightMinKg: null,
       weightMaxKg: null,
@@ -161,8 +162,7 @@ describe('formulários vazios e modelo de produto', () => {
       categoryIds: [3],
       name: '',
       description: null,
-      imageUrl: null,
-      imageAlt: null,
+      photos: [],
       pdvCode: null,
       saleUnit: 'UN',
       basePrice: null,
@@ -199,7 +199,7 @@ describe('duplicar produto', () => {
   it('mantém o resto do produto, dos grupos e das opções', () => {
     const p = base({
       description: 'Frita na hora',
-      groups: [grupo('Sabor', { id: 7, hasPdv: true, options: [opt('Frango', { id: 9, price: 2, pdvCode: '2001', imageUrl: '/f.webp' })] })],
+      groups: [grupo('Sabor', { id: 7, hasPdv: true, options: [opt('Frango', { id: 9, price: 2, pdvCode: '2001', photos: [{ url: '/f.webp', alt: 'Frango' }] })] })],
     });
     expect(duplicateProduct(p)).toEqual({
       ...p,
@@ -211,7 +211,7 @@ describe('duplicar produto', () => {
           ...emptyGroup(),
           name: 'Sabor',
           hasPdv: true,
-          options: [{ ...emptyOption(), name: 'Frango', price: 2, imageUrl: '/f.webp' }],
+          options: [{ ...emptyOption(), name: 'Frango', price: 2, photos: [{ url: '/f.webp', alt: 'Frango' }] }],
         },
       ],
     });
@@ -349,7 +349,7 @@ describe('validação: grupos e opções', () => {
   });
 
   it('grupo que troca a foto avisa sobre opção sem foto', () => {
-    const g = grupo('Cor', { controlsImage: true, options: [opt('Azul', { imageUrl: '/a.webp' }), opt('Rosa')] });
+    const g = grupo('Cor', { controlsImage: true, options: [opt('Azul', { photos: [{ url: '/a.webp', alt: null }] }), opt('Rosa')] });
     expect(validateProduct(base({ groups: [g] }))).toEqual({
       errors: [],
       warnings: ['Grupo 1 (Cor), opção Rosa: sem foto (o cliente vê "Foto em breve")'],
@@ -408,5 +408,33 @@ describe('validação: avisos de código PDV e foto', () => {
     const tamanho = grupo('Tamanho', { hasWeight: true, hasPdv: true, options: [opt('Mini', { weightMinKg: 1, weightMaxKg: 2, pdvCode: '2001' })] });
     expect(avisos({ saleUnit: 'KG', pdvCode: null, groups: [tamanho] })).toEqual(['Produto sem código PDV']);
     expect(avisos({ saleUnit: 'KG', groups: [tamanho] })).toEqual([]);
+  });
+});
+
+describe('várias fotos (RF76, RN86)', () => {
+  const fotos = (n: number) => Array.from({ length: n }, (_, i) => ({ url: `/f${i}.webp`, alt: null }));
+
+  it('C229, C234: até 5 fotos no produto; a sexta impede salvar', () => {
+    expect(validateProduct(base({ photos: fotos(5) })).errors).toEqual([]);
+    expect(validateProduct(base({ photos: fotos(6) })).errors).toEqual(['Até 5 fotos por produto']);
+  });
+
+  it('C233, C234: até 3 fotos na opção; a quarta impede salvar', () => {
+    const com = (n: number) => base({ groups: [grupo('Cor', { controlsImage: true, options: [opt('Azul', { photos: fotos(n) })] })] });
+    expect(validateProduct(com(3)).errors).toEqual([]);
+    expect(validateProduct(com(4)).errors).toEqual(['Grupo 1 (Cor), opção Azul: até 3 fotos']);
+  });
+
+  it('C230: mover uma foto muda a ordem, e a primeira é a principal', () => {
+    expect(moverFoto(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c', 'b']);
+    expect(moverFoto(['a', 'b', 'c'], 1, 0)).toEqual(['b', 'a', 'c']);
+    expect(moverFoto(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('mover para fora da lista, ou para o mesmo lugar, não muda nada', () => {
+    const lista = ['a', 'b'];
+    expect(moverFoto(lista, 0, -1)).toBe(lista);
+    expect(moverFoto(lista, 1, 2)).toBe(lista);
+    expect(moverFoto(lista, 1, 1)).toBe(lista);
   });
 });

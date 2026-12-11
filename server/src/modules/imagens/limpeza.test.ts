@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { DB } from '../../db/client';
 import { startTestApp } from '../../test/app';
 import { inserirProdutos } from '../../test/produtos';
-import { category, option, optionGroup, product } from '../catalogo/schema';
+import { category, option, optionGroup, optionPhoto, product, productPhoto } from '../catalogo/schema';
 import { imageUrl } from './imagens';
 import { agendarLimpeza, limparFotosOrfas } from './limpeza';
 import { avisoEvento } from '../avisos/schema';
@@ -62,9 +62,11 @@ describe('limpeza das fotos sem uso (B02)', () => {
     const daCapa = await foto(48);
     const solta = await foto(48);
     await app.db.insert(category).values({ name: 'Doces', slug: 'doces', position: 0, coverImageUrl: daCapa });
-    const [p] = await inserirProdutos(app.db, [{ name: 'Torta', saleUnit: 'UN', imageUrl: doProduto }]);
+    const [p] = await inserirProdutos(app.db, [{ name: 'Torta', saleUnit: 'UN' }]);
+    await app.db.insert(productPhoto).values({ productId: p!.id, url: doProduto });
     const [g] = await app.db.insert(optionGroup).values({ productId: p!.id, name: 'Sabor' }).returning();
-    await app.db.insert(option).values({ groupId: g!.id, name: 'Limão', imageUrl: daOpcao });
+    const [o] = await app.db.insert(option).values({ groupId: g!.id, name: 'Limão' }).returning();
+    await app.db.insert(optionPhoto).values({ optionId: o!.id, url: daOpcao });
 
     expect(await limparFotosOrfas(db, AGORA)).toBe(1);
     expect(await restantes()).toEqual([doProduto, daOpcao, daCapa].sort());

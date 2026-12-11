@@ -6,8 +6,10 @@ const base = (p: Partial<ProductForm> = {}): ProductForm => ({
   ...productFromTemplate(null, 1),
   name: 'Torta Baixa',
   description: 'Base crocante',
-  imageUrl: '/p.webp',
-  imageAlt: 'Torta',
+  photos: [
+    { url: '/p.webp', alt: 'Torta' },
+    { url: '/p2.webp', alt: 'Fatia' },
+  ],
   pdvCode: '1001',
   basePrice: 159,
   minQuantity: 1,
@@ -81,7 +83,7 @@ describe('prévia do produto no editor (RF91, C200)', () => {
         opt('Mini', {
           id: 70,
           description: '  ',
-          imageUrl: '/o.webp',
+          photos: [{ url: '/o.webp', alt: null }],
           price: 10,
           weightMinKg: 1,
           weightMaxKg: 2,
@@ -120,7 +122,7 @@ describe('prévia do produto no editor (RF91, C200)', () => {
       priceMode: 'add',
       hasWeight: true,
       hasPdv: true,
-      options: [opt('Grande', { description: ' 3 kg ', imageUrl: '/g.webp', price: 5, weightMinKg: 2.6, weightMaxKg: 3, pdvCode: '77' })],
+      options: [opt('Grande', { description: ' 3 kg ', photos: [{ url: '/g.webp', alt: null }, { url: '/g2.webp', alt: null }], price: 5, weightMinKg: 2.6, weightMaxKg: 3, pdvCode: '77' })],
     });
     const o = produtoDaPrevia(base({ saleUnit: 'KG', groups: [g] })).groups[0]!.options[0]!;
     expect(o).toMatchObject({
@@ -161,5 +163,12 @@ describe('prévia do produto no editor (RF91, C200)', () => {
     expect(p.basePrice).toBeNull();
     expect(p.groups[0]!.options[0]!.price).toBeNull();
     expect(p.name).toBe('Torta Baixa');
+  });
+
+  it('C231: o card usa a foto principal, com o texto dela; sem fotos, fica sem foto', () => {
+    expect(produtoDaPrevia(base())).toMatchObject({ imageUrl: '/p.webp', imageAlt: 'Torta' });
+    expect(produtoDaPrevia(base({ photos: [] }))).toMatchObject({ imageUrl: null, imageAlt: null });
+    const g = grp({ controlsImage: true, options: [opt('Grande')] });
+    expect(produtoDaPrevia(base({ groups: [g] })).groups[0]!.options[0]!.imageUrl).toBeNull();
   });
 });

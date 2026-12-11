@@ -169,6 +169,13 @@
       "when": 1795830690677,
       "tag": "0023_secoes_cardapio",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797014252915,
+      "tag": "0024_varias_fotos",
+      "breakpoints": true
     }
   ]
 }

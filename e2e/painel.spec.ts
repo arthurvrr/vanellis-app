@@ -136,7 +136,7 @@ test('foto de um sabor: durante o envio não dá para salvar, e a foto fica grav
     await expect(page.getByText('Torta Baixa salvo.')).toBeVisible();
     const salvo = await (await api.get(`/api/painel/catalogo/produtos/${torta.id}/cadastro`)).json();
     const banoffee = salvo.groups.find((g: { name: string }) => g.name === 'Sabor').options[indice];
-    expect(banoffee.imageUrl).toMatch(/^\/api\/imagens\/\d+$/);
+    expect(banoffee.photos).toEqual([{ url: expect.stringMatching(/^\/api\/imagens\/\d+$/), alt: null }]);
     expect(salvo.description).toBe('Descrição mudada durante o envio');
   } finally {
     await page.unroute('**/api/painel/imagens');
@@ -161,7 +161,7 @@ test('foto grande do celular é reduzida no navegador antes do envio, e passa me
   try {
     await editarPelaLista(page, 'Torta Baixa');
     const envio = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/painel/imagens'));
-    await page.getByLabel('Foto', { exact: true }).setInputFiles({ name: 'camera.png', mimeType: 'image/png', buffer: grande });
+    await page.getByLabel('Adicionar foto de Torta Baixa').setInputFiles({ name: 'camera.png', mimeType: 'image/png', buffer: grande });
     const cabecalhos = await (await envio).allHeaders();
     // Saiu do navegador já convertida e reduzida: JPEG, bem menor que o original.
     expect(cabecalhos['content-type']).toBe('image/jpeg');
@@ -171,7 +171,8 @@ test('foto grande do celular é reduzida no navegador antes do envio, e passa me
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Torta Baixa salvo.')).toBeVisible();
     const salvo = await (await api.get(`/api/painel/catalogo/produtos/${torta.id}/cadastro`)).json();
-    expect(salvo.imageUrl).toMatch(/^\/api\/imagens\/\d+$/);
+    // A foto nova entra no fim da lista de fotos do produto (RF76).
+    expect(salvo.photos.at(-1).url).toMatch(/^\/api\/imagens\/\d+$/);
   } finally {
     await api.put(`/api/painel/catalogo/produtos/${torta.id}`, { data: original });
   }

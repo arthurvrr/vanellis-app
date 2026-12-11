@@ -4,9 +4,12 @@
 
 import {
   duplicateProduct,
+  MAX_FOTOS_OPCAO,
+  MAX_FOTOS_PRODUTO,
   validateProduct,
   type GroupForm,
   type OptionForm,
+  type PhotoForm,
   type PriceMode,
   type ProductForm,
   type SaleUnit,
@@ -19,18 +22,31 @@ import { kg, money, num } from '../../db/conversao';
 import { inTransaction } from '../../db/transacao';
 import { deleteStoredImage, photoUrl } from '../imagens/imagens';
 import { cardapiosDe, ordensAntes, vincular } from './cardapios';
-import { category, menuSection, option, optionGroup, product, productCategory, productTemplate } from './schema';
+import {
+  category,
+  menuSection,
+  option,
+  optionGroup,
+  optionPhoto,
+  product,
+  productCategory,
+  productPhoto,
+  productTemplate,
+} from './schema';
 
 const txt = (v: string | null) => (v && v.trim() ? v.trim() : null);
 
 // ---------- formato recebido ----------
 
 const nullableNumber = z.number().finite().nullable();
+// Fotos do produto ou da opção (RF76): a primeira é a principal (RN86).
+const photoSchema = z.object({ url: photoUrl.unwrap(), alt: z.string().max(200).nullable() });
+const photos = (max: number, quem: string) => z.array(photoSchema).max(max, `Até ${max} fotos por ${quem}`);
 const optionSchema = z.object({
   id: z.number().int().positive().optional(),
   name: z.string().max(50, 'Nome da opção: até 50 caracteres'),
   description: z.string().max(300).nullable(),
-  imageUrl: photoUrl,
+  photos: photos(MAX_FOTOS_OPCAO, 'opção'),
   price: nullableNumber,
   weightMinKg: nullableNumber,
   weightMaxKg: nullableNumber,
@@ -57,8 +73,7 @@ export const productFormSchema = z.object({
     .transform((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [Number(k), v])) as Record<number, number>),
   name: z.string().max(100),
   description: z.string().max(1000).nullable(),
-  imageUrl: photoUrl,
-  imageAlt: z.string().max(200).nullable(),
+  photos: photos(MAX_FOTOS_PRODUTO, 'produto'),
   pdvCode: z.string().trim().max(20).nullable(),
   saleUnit: z.enum(['UN', 'KG']),
   basePrice: nullableNumber,
@@ -78,7 +93,7 @@ function normalize(f: ProductForm): ProductForm {
     ...f,
     name: f.name.trim(),
     description: txt(f.description),
-    imageAlt: txt(f.imageAlt),
+    photos: f.photos.map((ft) => ({ ...ft, alt: txt(ft.alt) })),
     pdvCode: txt(f.pdvCode),
     weightMinKg: f.saleUnit === 'KG' ? f.weightMinKg : null,
     weightMaxKg: f.saleUnit === 'KG' ? f.weightMaxKg : null,
@@ -89,6 +104,7 @@ function normalize(f: ProductForm): ProductForm {
         ...o,
         name: o.name.trim(),
         description: txt(o.description),
+        photos: o.photos.map((ft) => ({ ...ft, alt: txt(ft.alt) })),
         pdvCode: g.hasPdv ? txt(o.pdvCode) : null,
         price: g.priceMode ? o.price : null,
         weightMinKg: g.hasWeight ? o.weightMinKg : null,
@@ -104,9 +120,15 @@ export async function loadProductForm(db: DB, id: number): Promise<ProductForm |
   const p = await db.query.product.findFirst({
     where: eq(product.id, id),
     with: {
+      photos: { orderBy: [asc(productPhoto.position), asc(productPhoto.id)] },
       groups: {
         orderBy: [asc(optionGroup.position), asc(optionGroup.id)],
-        with: { options: { orderBy: [asc(option.position), asc(option.id)] } },
+        with: {
+          options: {
+            orderBy: [asc(option.position), asc(option.id)],
+            with: { photos: { orderBy: [asc(optionPhoto.position), asc(optionPhoto.id)] } },
+          },
+        },
       },
     },
   });
@@ -123,8 +145,7 @@ export async function loadProductForm(db: DB, id: number): Promise<ProductForm |
     sectionIds: Object.fromEntries(vinculos.filter((v) => v.sectionId !== null).map((v) => [v.id, v.sectionId!])),
     name: p.name,
     description: p.description,
-    imageUrl: p.imageUrl,
-    imageAlt: p.imageAlt,
+    photos: p.photos.map(({ url, alt }) => ({ url, alt })),
     pdvCode: p.pdvCode,
     saleUnit: p.saleUnit as SaleUnit,
     basePrice: num(p.basePrice),
@@ -149,7 +170,7 @@ export async function loadProductForm(db: DB, id: number): Promise<ProductForm |
             id: o.id,
             name: o.name,
             description: o.description,
-            imageUrl: o.imageUrl,
+            photos: o.photos.map(({ url, alt }) => ({ url, alt })),
             price: num(o.price),
             weightMinKg: num(o.weightMinKg),
             weightMaxKg: num(o.weightMaxKg),
@@ -227,8 +248,6 @@ async function check(db: DB, raw: unknown, productId: number | null): Promise<{ 
 const productValues = (f: ProductForm) => ({
   name: f.name,
   description: f.description,
-  imageUrl: f.imageUrl,
-  imageAlt: f.imageAlt,
   pdvCode: f.pdvCode,
   saleUnit: f.saleUnit,
   basePrice: money(f.basePrice),
@@ -240,17 +259,40 @@ const productValues = (f: ProductForm) => ({
   priceHidden: f.priceHidden,
 });
 
+/** Todas as fotos de um produto e das opções dele, para apagar as que saírem ao salvar. */
+export async function fotosDoProduto(db: DB, productId: number): Promise<string[]> {
+  const doProduto = await db.select({ url: productPhoto.url }).from(productPhoto).where(eq(productPhoto.productId, productId));
+  const dasOpcoes = await db
+    .select({ url: optionPhoto.url })
+    .from(optionPhoto)
+    .innerJoin(option, eq(optionPhoto.optionId, option.id))
+    .innerJoin(optionGroup, eq(option.groupId, optionGroup.id))
+    .where(eq(optionGroup.productId, productId));
+  return [...doProduto, ...dasOpcoes].map((f) => f.url);
+}
+
+/** Troca as fotos do produto pelas do formulário, na ordem dele (a primeira é a principal). */
+async function saveProductPhotos(tx: DB, productId: number, fotos: PhotoForm[]) {
+  await tx.delete(productPhoto).where(eq(productPhoto.productId, productId));
+  if (fotos.length) {
+    await tx.insert(productPhoto).values(fotos.map((f, position) => ({ productId, url: f.url, alt: f.alt, position })));
+  }
+}
+
+async function saveOptionPhotos(tx: DB, optionId: number, fotos: PhotoForm[]) {
+  await tx.delete(optionPhoto).where(eq(optionPhoto.optionId, optionId));
+  if (fotos.length) {
+    await tx.insert(optionPhoto).values(fotos.map((f, position) => ({ optionId, url: f.url, alt: f.alt, position })));
+  }
+}
+
 /** Grava grupos e opções: atualiza os que têm id, cria os novos, apaga os que saíram. */
-async function saveGroups(tx: DB, productId: number, groups: GroupForm[]): Promise<string[]> {
-  const removedImages: string[] = [];
+async function saveGroups(tx: DB, productId: number, groups: GroupForm[]): Promise<void> {
   const existing = await tx.query.optionGroup.findMany({
     where: eq(optionGroup.productId, productId),
     with: { options: true },
   });
   const keepGroups = groups.map((g) => g.id).filter((id): id is number => !!id);
-  for (const g of existing) {
-    if (!keepGroups.includes(g.id)) removedImages.push(...g.options.map((o) => o.imageUrl ?? ''));
-  }
   await tx
     .delete(optionGroup)
     .where(
@@ -282,7 +324,6 @@ async function saveGroups(tx: DB, productId: number, groups: GroupForm[]): Promi
     }
 
     const keepOptions = g.options.map((o) => o.id).filter((id): id is number => !!id && !!old?.options.some((x) => x.id === id));
-    for (const o of old?.options ?? []) if (!keepOptions.includes(o.id)) removedImages.push(o.imageUrl ?? '');
     await tx
       .delete(option)
       .where(keepOptions.length ? and(eq(option.groupId, groupId), notInArray(option.id, keepOptions)) : eq(option.groupId, groupId));
@@ -292,7 +333,6 @@ async function saveGroups(tx: DB, productId: number, groups: GroupForm[]): Promi
       const optionValues = {
         name: `~provisorio~${oi}`,
         description: o.description,
-        imageUrl: o.imageUrl,
         priceMode: g.priceMode,
         price: money(o.price),
         weightMinKg: kg(o.weightMinKg),
@@ -302,19 +342,23 @@ async function saveGroups(tx: DB, productId: number, groups: GroupForm[]): Promi
         position: oi,
       };
       if (o.id && keepOptions.includes(o.id)) {
-        const before = old!.options.find((x) => x.id === o.id)!;
-        if (before.imageUrl && before.imageUrl !== o.imageUrl) removedImages.push(before.imageUrl);
         await tx.update(option).set(optionValues).where(eq(option.id, o.id));
       } else {
         const [row] = await tx.insert(option).values({ groupId, ...optionValues }).returning({ id: option.id });
         o.id = row!.id;
       }
+      await saveOptionPhotos(tx, o.id, o.photos);
     }
     for (const o of g.options) {
       await tx.update(option).set({ name: o.name, pdvCode: o.pdvCode }).where(eq(option.id, o.id!));
     }
   }
-  return removedImages.filter(Boolean);
+}
+
+/** Grava o produto inteiro além das colunas: fotos, grupos e opções. */
+async function saveContent(tx: DB, productId: number, form: ProductForm) {
+  await saveProductPhotos(tx, productId, form.photos);
+  await saveGroups(tx, productId, form.groups);
 }
 
 export async function createProduct(db: DB, raw: unknown): Promise<{ id: number; warnings: string[] }> {
@@ -327,7 +371,7 @@ export async function createProduct(db: DB, raw: unknown): Promise<{ id: number;
       .values(productValues(form))
       .returning({ id: product.id });
     await vincular(tx, row!.id, form.categoryIds, antes, form.sectionIds ?? {});
-    await saveGroups(tx, row!.id, form.groups);
+    await saveContent(tx, row!.id, form);
     return row!.id;
   });
   return { id, warnings };
@@ -337,17 +381,18 @@ export async function updateProduct(db: DB, id: number, raw: unknown): Promise<{
   const [atual] = await db.select().from(product).where(eq(product.id, id)).limit(1);
   if (!atual) throw new FormError(404, ['Produto não encontrado']);
   const { form, warnings } = await check(db, raw, id);
-  const removed = await inTransaction(db, async (tx) => {
+  const antigas = await fotosDoProduto(db, id);
+  await inTransaction(db, async (tx) => {
     const atuais = (await cardapiosDe(tx, [id])).get(id) ?? [];
     const antes = await ordensAntes(tx, [...form.categoryIds, ...atuais]);
     await tx.update(product).set(productValues(form)).where(eq(product.id, id));
     // Onde já estava, mantém o lugar; num cardápio novo, entra no fim (RF64).
     await vincular(tx, id, form.categoryIds, antes, form.sectionIds ?? {});
-    const imgs = await saveGroups(tx, id, form.groups);
-    if (atual.imageUrl && atual.imageUrl !== form.imageUrl) imgs.push(atual.imageUrl);
-    return imgs;
+    await saveContent(tx, id, form);
   });
-  for (const url of removed) await deleteStoredImage(db, url);
+  // As fotos que saíram (do produto ou de opções, C232) saem do banco, se nada mais as usa.
+  const atuais = new Set(await fotosDoProduto(db, id));
+  for (const url of new Set(antigas)) if (!atuais.has(url)) await deleteStoredImage(db, url);
   return { id, warnings };
 }
 
@@ -364,7 +409,7 @@ export async function duplicate(db: DB, id: number): Promise<{ id: number }> {
       .values(productValues(copy))
       .returning({ id: product.id });
     const newId = row!.id;
-    await saveGroups(tx, newId, copy.groups);
+    await saveContent(tx, newId, copy);
     // Nos mesmos cardápios do original, logo depois dele em cada um.
     await vincular(tx, newId, copy.categoryIds, antes, copy.sectionIds ?? {}, id);
     return { id: newId };

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { DB } from '../client';
 import { kg, money } from '../conversao';
-import { category, option, optionGroup, product, productCategory, productTemplate } from '../schema';
+import { category, option, optionGroup, optionPhoto, product, productCategory, productPhoto, productTemplate } from '../schema';
 import type { SeedCatalogo } from './types';
 
 
@@ -28,8 +28,6 @@ export async function loadCatalogo(db: DB, seed: SeedCatalogo): Promise<void> {
           pdvCode: p.pdvCode ?? null,
           name: p.name,
           description: p.description,
-          imageUrl: p.imageUrl,
-          imageAlt: p.imageAlt,
           saleUnit: p.saleUnit,
           basePrice: money(p.basePrice),
           weightMinKg: kg(p.weightMinKg),
@@ -37,6 +35,8 @@ export async function loadCatalogo(db: DB, seed: SeedCatalogo): Promise<void> {
           minQuantity: p.minQuantity,
         })
         .returning({ id: product.id });
+      // O arquivo de carga tem uma foto por produto e por opção: vira a principal (RF76).
+      if (p.imageUrl) await tx.insert(productPhoto).values({ productId: row!.id, url: p.imageUrl, alt: p.imageAlt });
       await tx
         .insert(productCategory)
         .values({ productId: row!.id, categoryId: categoryIds.get(p.categoryProtoId)!, position: p.position });
@@ -59,20 +59,21 @@ export async function loadCatalogo(db: DB, seed: SeedCatalogo): Promise<void> {
           .returning({ id: optionGroup.id });
 
         if (g.options.length) {
-          await tx.insert(option).values(
+          const opcoes = await tx.insert(option).values(
             g.options.map((o, oi) => ({
               groupId: group!.id,
               name: o.name,
               pdvCode: o.pdvCode ?? null,
               description: o.description ?? null,
-              imageUrl: o.imageUrl ?? null,
               priceMode: o.priceMode ?? null,
               price: money(o.price),
               weightMinKg: kg(o.weightMinKg),
               weightMaxKg: kg(o.weightMaxKg),
               position: oi,
             })),
-          );
+          ).returning({ id: option.id });
+          const fotos = g.options.flatMap((o, oi) => (o.imageUrl ? [{ optionId: opcoes[oi]!.id, url: o.imageUrl }] : []));
+          if (fotos.length) await tx.insert(optionPhoto).values(fotos);
         }
       }
     }
