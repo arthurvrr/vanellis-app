@@ -592,14 +592,14 @@ export function statusLabel(s: StoreStatus, today: string): string {
 }
 
 /**
- * Texto da faixa do topo do cardápio (RF103): a situação da loja e a antecedência mínima; com os
- * pedidos pausados, o aviso de pausa no lugar da antecedência.
+ * Texto da faixa do topo do cardápio (RF103): a situação da loja; com os pedidos pausados, também
+ * o aviso de pausa. Sem a antecedência mínima: alguns produtos têm antecedência menor que a da
+ * loja, e a frase dava a entender o contrário (11/12/2026).
  */
-export function textoDaFaixa(loja: Pick<StoreInfoDTO, 'today' | 'paused' | 'minLeadHours' | 'status'>): string {
-  const aviso = loja.paused
-    ? 'No momento não estamos recebendo pedidos pelo site. Fale com a gente pelo WhatsApp.'
-    : `Encomendas com ${loja.minLeadHours}h de antecedência`;
-  return `${statusLabel(loja.status, loja.today)} · ${aviso}`;
+export function textoDaFaixa(loja: Pick<StoreInfoDTO, 'today' | 'paused' | 'status'>): string {
+  const situacao = statusLabel(loja.status, loja.today);
+  if (!loja.paused) return situacao;
+  return `${situacao} · No momento não estamos recebendo pedidos pelo site. Fale com a gente pelo WhatsApp.`;
 }
 
 /** Dados da loja para o topo do cardápio e o rodapé do site. */

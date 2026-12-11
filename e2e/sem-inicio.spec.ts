@@ -24,18 +24,18 @@ test('C245: sem tela de entrada; o endereço e o logotipo abrem a primeira aba',
   expect(new URL(page.url()).hash).not.toBe('#carrinho');
 });
 
-test('C246: a faixa do topo do cardápio diz a situação da loja e a antecedência', async ({ page }) => {
+test('C246: a faixa do topo do cardápio diz só a situação da loja, sem a antecedência', async ({ page }) => {
   await page.goto('/#salgados');
   await expect(faixa(page)).toBeVisible();
-  await expect(faixa(page)).toContainText(/Aberto agora · fecha às|Fechado · abre|Temporariamente fechado/);
-  await expect(faixa(page)).toContainText(/Encomendas com \d+h de antecedência/);
+  await expect(faixa(page)).toHaveText(/^(Aberto agora · fecha às \S+|Fechado · abre .+|Temporariamente fechado)$/);
+  await expect(faixa(page)).not.toContainText('antecedência');
   // Fica acima das abas.
   const f = (await faixa(page).boundingBox())!;
   const a = (await abas(page).boundingBox())!;
   expect(f.y + f.height).toBeLessThanOrEqual(a.y);
 });
 
-test('C247: com os pedidos pausados, a faixa mostra o aviso de pausa no lugar da antecedência', async ({ page }) => {
+test('C247: com os pedidos pausados, a faixa mostra a situação da loja e o aviso de pausa', async ({ page }) => {
   await entrarNoPainel(page);
   expect((await page.request.put('/api/painel/status', { data: { ordersPaused: true } })).ok()).toBe(true);
   try {

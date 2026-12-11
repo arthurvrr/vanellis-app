@@ -778,13 +778,14 @@ describe('data especial: modo de horário e intervalo próprio', () => {
 
 describe('faixa do topo do cardápio (RF103; C246, C247)', () => {
   const aberta = { open: true, closesAt: '19:00', nextOpen: null };
-  const loja = { today: '2026-11-23', paused: false, minLeadHours: 24, status: aberta };
+  const loja = { today: '2026-11-23', paused: false, status: aberta };
 
-  it('situação da loja e antecedência mínima', () => {
-    expect(textoDaFaixa(loja)).toBe('Aberto agora · fecha às 19h · Encomendas com 24h de antecedência');
+  // Sem a antecedência: alguns produtos têm antecedência menor que a da loja.
+  it('só a situação da loja', () => {
+    expect(textoDaFaixa(loja)).toBe('Aberto agora · fecha às 19h');
   });
 
-  it('pedidos pausados: o aviso de pausa no lugar da antecedência', () => {
+  it('pedidos pausados: a situação da loja e o aviso de pausa', () => {
     expect(textoDaFaixa({ ...loja, paused: true })).toBe(
       'Aberto agora · fecha às 19h · No momento não estamos recebendo pedidos pelo site. Fale com a gente pelo WhatsApp.',
     );
