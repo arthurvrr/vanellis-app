@@ -183,14 +183,55 @@ body {
   margin: 0;
 }
 .group legend {
+  /* Flutuando, a legenda fica dentro do grupo, e não sobre a borda do grupo destacado (RN96). */
+  float: left;
+  width: 100%;
+  padding: 0;
   font-size: 0.8rem;
   font-weight: bold;
   margin-bottom: 0.25rem;
 }
-.group__hint {
+.group__pista {
   font-weight: normal;
+  color: var(--texto-suave);
+}
+/* Grupo que falta escolher, depois de apertar Adicionar (RN96): borda e fundo em vermelho claro,
+   a frase embaixo e um balanço curto. Com "reduzir movimento", só o destaque. */
+.group--falta {
+  margin: -0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--erro);
+  border-radius: 12px;
+  background: var(--perigo-fundo);
+  animation: balanco 0.35s ease-in-out;
+}
+.group__falta {
+  margin: 0.4rem 0 0;
+  color: var(--erro);
+  font-size: 0.85rem;
+  font-weight: bold;
+}
+@keyframes balanco {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group--falta {
+    animation: none;
+  }
 }
 .group__options {
+  clear: both;
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -278,6 +319,23 @@ body {
 .primary:not(:disabled):active {
   transform: translateY(1px);
   box-shadow: none;
+}
+/* Nos detalhes (RF100): cinza firme enquanto falta escolha, sem parecer desativado; verde de
+   "pronto", fixo e igual para todos os clientes, quando está tudo escolhido. */
+.add--pendente:not(:disabled) {
+  background: var(--pendente);
+  color: var(--branco);
+  box-shadow: none;
+}
+.add--pendente:not(:disabled):hover {
+  background: var(--pendente-escuro);
+}
+.add--pronto:not(:disabled) {
+  background: var(--pronto);
+  color: var(--branco);
+}
+.add--pronto:not(:disabled):hover {
+  background: var(--pronto-escuro);
 }
 .add:disabled {
   background: var(--borda);

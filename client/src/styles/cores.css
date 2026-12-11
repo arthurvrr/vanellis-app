@@ -7,6 +7,10 @@
   --preto-rgb: 0 0 0;
   /* Verde de "pronto" do botão de enviar pelo WhatsApp: fixo, separado da cor da marca. */
   --pronto: #1f8f4e;
+  --pronto-escuro: #187a42;
+  /* Botão Adicionar enquanto falta escolha (RF100): cinza firme, texto branco com 5,3:1. */
+  --pendente: #6b6b6b;
+  --pendente-escuro: #5a5a5a;
   --sucesso: #2e7d32;
   --sucesso-fundo: #e5f4e4;
   --sucesso-texto: #1f6f3e;
