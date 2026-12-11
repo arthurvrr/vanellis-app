@@ -111,8 +111,8 @@ test('C177: o site do cliente continua com as cores e a fonte da marca', async (
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
   await expect(page.getByRole('button', { name: /Coxinha/ }).first().or(page.getByRole('heading').first())).toBeVisible();
-  expect(await token(page, '--marrom')).toBe('#82652f');
-  expect(await token(page, '--creme')).toBe('#fbf6ec');
+  expect(await token(page, '--destaque')).toBe('#82652f');
+  expect(await token(page, '--fundo')).toBe('#fbf6ec');
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/LouisGeorgeCafe/);
   expect(await modo(page)).toBeUndefined();
 });

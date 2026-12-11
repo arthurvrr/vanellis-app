@@ -1,0 +1,19 @@
+/* Cores fixas do cardápio, iguais para todos os clientes: a base branca e os avisos de estado
+   (pronto, sucesso, erro, aviso). As cores da marca vêm de client/src/marca (RNF16). Este é o
+   único arquivo do site, fora da pasta da marca, com cor escrita direto (RNF17). */
+:root {
+  --branco: #fff;
+  --branco-rgb: 255 255 255;
+  --preto-rgb: 0 0 0;
+  /* Verde de "pronto" do botão de enviar pelo WhatsApp: fixo, separado da cor da marca. */
+  --pronto: #1f8f4e;
+  --sucesso: #2e7d32;
+  --sucesso-fundo: #e5f4e4;
+  --sucesso-texto: #1f6f3e;
+  --erro: #c62828;
+  --perigo: #8a2f1c;
+  --perigo-fundo: #fbebeb;
+  --aviso: #b0651a;
+  --aviso-fundo: #fbf1e4;
+  --aviso-texto: #6b3d0c;
+}

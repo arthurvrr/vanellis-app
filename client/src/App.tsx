@@ -1,4 +1,5 @@
 import { menuGroups, visibleCategories, type CatalogoDTO, type ProductDTO } from '@vanellis/shared';
+import { marca } from './marca/marca';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AnnouncementBar } from './components/AnnouncementBar';
 import { CartView } from './components/CartView';
@@ -75,7 +76,7 @@ export function App() {
       <header className="header">
         <h1>
           <button type="button" className="header__logo" onClick={() => go('inicio')}>
-            VANELLIS
+            {marca.logotipo ? <img className="header__logo-img" src={marca.logotipo} alt={marca.nome} /> : marca.nome}
           </button>
         </h1>
         <div className="header__actions">

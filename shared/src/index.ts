@@ -17,3 +17,4 @@ export * from './secoes';
 export * from './painel';
 export * from './temaPainel';
 export * from './previa';
+export * from './marca';
